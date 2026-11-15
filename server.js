@@ -23,7 +23,8 @@ const CAT_VIDEOS = [
   '/videos/cat_2.mp4',
   '/videos/cat_3.mp4',
   '/videos/cat_4.mp4',
-  '/videos/cat_5.mp4'
+  '/videos/cat_5.mp4',
+  '/videos/cat_6.mp4'
 ];
 
 function getCatVideoForHint(stationId, hintIndex) {
@@ -211,7 +212,7 @@ function addStation({ id, name, location, question, answer, hint, hints, allowSo
 
   for (const [tId, team] of Object.entries(teams)) {
     if (!team.isGameCompleted) {
-      team.stationOrder = generateStationOrderForTeam(parseInt(tId) || 1);
+      team.stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, team.startStationId);
     }
   }
 
@@ -249,7 +250,7 @@ function deleteStation(stationId) {
 
   for (const [tId, team] of Object.entries(teams)) {
     if (!team.isGameCompleted) {
-      team.stationOrder = generateStationOrderForTeam(parseInt(tId) || 1);
+      team.stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, team.startStationId);
       if (team.currentStepIndex >= team.stationOrder.length) {
         team.currentStepIndex = Math.max(0, team.stationOrder.length - 1);
       }
@@ -271,13 +272,26 @@ let systemConfig = {
 
 const teams = {};
 
-// סידור תחנות לקבוצה: כברירת מחדל מסלול ליניארי מוסדר (1 עד הסוף לכולן), עם אפשרות לפיזור מעגלי
-function generateStationOrderForTeam(teamIndex) {
+// סידור תחנות לקבוצה: כברירת מחדל מסלול ליניארי מוסדר (1 עד הסוף לכולן), עם אפשרות לקביעת תחנת התחלה אישית
+function generateStationOrderForTeam(teamIndex, customStartStationId = null) {
   const total = STATIONS.length;
   if (total <= 1) return [0];
 
   const intermediateCount = total - 1; // כל התחנות למעט התחנה הסופית
   const regularStationIndices = Array.from({ length: intermediateCount }, (_, i) => i);
+
+  if (customStartStationId !== null && customStartStationId !== undefined) {
+    const targetId = parseInt(customStartStationId);
+    const foundIdx = regularStationIndices.findIndex(idx => STATIONS[idx] && STATIONS[idx].id === targetId);
+    if (foundIdx !== -1) {
+      const reordered = [];
+      for (let i = 0; i < intermediateCount; i++) {
+        reordered.push(regularStationIndices[(foundIdx + i) % intermediateCount]);
+      }
+      reordered.push(total - 1); // התחנה הסופית תמיד אחרונה בהחלט!
+      return reordered;
+    }
+  }
 
   if (!systemConfig.staggerRoutes) {
     // כל הקבוצות מתחילות מתחנה 1 ועוברות את כל התחנות לפי הסדר עד תחנת הסיום!
@@ -295,6 +309,58 @@ function generateStationOrderForTeam(teamIndex) {
   return reordered;
 }
 
+// קביעת תחנת התחלה אישית לקבוצה (התחנה הסופית תמיד תהיה אחרונה!)
+function setTeamStartStation(teamId, startStationId) {
+  const tId = String(teamId);
+  if (!teams[tId]) return { error: 'קבוצה לא נמצאה' };
+
+  const sId = parseInt(startStationId);
+  const st = STATIONS.find(s => s.id === sId);
+  const finalStation = STATIONS.find(s => s.type === 'admin_custom_final' || s.id === 17) || STATIONS[STATIONS.length - 1];
+
+  if (!st) {
+    return { error: 'תחנה לא נמצאה' };
+  }
+  if (finalStation && st.id === finalStation.id) {
+    return { error: 'התחנה הסופית חייבת להיות תמיד אחרונה ולא יכולה להיות תחנת התחלה!' };
+  }
+
+  teams[tId].startStationId = sId;
+  teams[tId].stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, sId);
+  teams[tId].currentStepIndex = 0;
+  teams[tId].completedStations = [];
+  teams[tId].stationAnswers = {};
+  teams[tId].unlockedIngredients = [];
+  teams[tId].hintVotes = {};
+  teams[tId].unlockedHints = {};
+  teams[tId].solutionVotes = {};
+  teams[tId].unlockedSolutions = {};
+  teams[tId].activeHintPenalty = null;
+  teams[tId].activeSolutionPenalty = null;
+  teams[tId].sabotageVotes = {};
+  teams[tId].sabotagedUntil = null;
+  teams[tId].lockoutUntil = null;
+  teams[tId].isGameCompleted = false;
+  teams[tId].currentStationStartedAt = Date.now();
+
+  emitTeamState(tId);
+  notifyAdmin();
+  return { success: true, team: teams[tId] };
+}
+
+// פיזור תחנות התחלה שונות לכל הקבוצות (התחנה הסופית נשארת אחרונה לכולן)
+function scatterStartStations() {
+  const finalStation = STATIONS.find(s => s.type === 'admin_custom_final' || s.id === 17) || STATIONS[STATIONS.length - 1];
+  const regularStations = STATIONS.filter(s => s !== finalStation);
+  if (regularStations.length === 0) return;
+
+  const teamKeys = Object.keys(teams).sort((a, b) => parseInt(a) - parseInt(b));
+  teamKeys.forEach((tId, idx) => {
+    const stationForTeam = regularStations[idx % regularStations.length];
+    setTeamStartStation(tId, stationForTeam.id);
+  });
+}
+
 // יצירה והבטחת קיום של קבוצות עד המספר המבוקש (דיפולט: 10)
 function ensureTeams(count = 10) {
   for (let i = 1; i <= count; i++) {
@@ -305,7 +371,8 @@ function ensureTeams(count = 10) {
         name: `קבוצה ${i}`,
         currentStepIndex: 0,
         currentStationStartedAt: Date.now(),
-        stationOrder: generateStationOrderForTeam(i),
+        startStationId: 1,
+        stationOrder: generateStationOrderForTeam(i, 1),
         completedStations: [],
         members: [],
         stationAnswers: {},
@@ -492,7 +559,8 @@ io.on('connection', (socket) => {
         name: `קבוצה ${currentTeamId}`,
         currentStepIndex: 0,
         currentStationStartedAt: Date.now(),
-        stationOrder: generateStationOrderForTeam(parseInt(currentTeamId) || 1),
+        startStationId: 1,
+        stationOrder: generateStationOrderForTeam(parseInt(currentTeamId) || 1, 1),
         completedStations: [],
         members: [],
         stationAnswers: {},
@@ -978,10 +1046,18 @@ io.on('connection', (socket) => {
       teams[tId].lockoutUntil = null;
       teams[tId].isGameCompleted = false;
       teams[tId].currentStationStartedAt = Date.now();
-      teams[tId].stationOrder = generateStationOrderForTeam(parseInt(tId) || 1);
+      teams[tId].stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, teams[tId].startStationId || 1);
       emitTeamState(tId);
       notifyAdmin();
     }
+  });
+
+  socket.on('admin_set_team_start_station', ({ teamId, startStationId }) => {
+    setTeamStartStation(teamId, startStationId);
+  });
+
+  socket.on('admin_scatter_start_stations', () => {
+    scatterStartStations();
   });
 
   socket.on('admin_set_config', ({ strictMode, requiredMode, minRequiredAnswers, numTeams, staggerRoutes }) => {
@@ -1182,6 +1258,27 @@ app.post('/api/admin/delete-station', (req, res) => {
   }
 
   res.json({ success: true, totalStations: STATIONS.length });
+});
+
+app.post('/api/admin/set-team-start-station', (req, res) => {
+  const { code, teamId, startStationId } = req.body;
+  if (code !== ADMIN_CODE) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  const result = setTeamStartStation(teamId, startStationId);
+  if (result.error) {
+    return res.status(400).json(result);
+  }
+  res.json(result);
+});
+
+app.post('/api/admin/scatter-start-stations', (req, res) => {
+  const { code } = req.body;
+  if (code !== ADMIN_CODE) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  scatterStartStations();
+  res.json({ success: true, teams });
 });
 
 server.listen(PORT, '0.0.0.0', () => {

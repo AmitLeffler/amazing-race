@@ -200,6 +200,11 @@
             <input type="number" id="inputTeamsCount" min="1" max="30" value="10" style="width: 65px; background: #0f172a; border: 1px solid #475569; color: #fbbf24; font-weight: 900; text-align: center; border-radius: 8px; padding: 6px; font-size: 1rem;">
             <button id="btnSaveTeamsCount" class="btn-small" style="background: #0284c7; padding: 6px 12px; font-weight: 700;">עדכן</button>
           </div>
+          <div style="display: flex; align-items: center; gap: 8px; border-right: 1px solid #374151; padding-right: 12px;">
+            <button id="btnScatterStations" class="btn-small" style="background: #8b5cf6; padding: 6px 14px; font-weight: 700;">
+              🔀 פזר תחנות התחלה אוטומטית לקבוצות
+            </button>
+          </div>
         </div>
         <div style="color: #94a3b8; font-size: 0.9rem;">
           קישור למכשירים ניידים: <strong style="color: #38bdf8;">http://172.20.10.2:3000</strong>
@@ -495,6 +500,15 @@
       });
     }
 
+    const btnScatterStations = document.getElementById('btnScatterStations');
+    if (btnScatterStations) {
+      btnScatterStations.addEventListener('click', () => {
+        if (confirm('האם לחלק אוטומטית תחנת התחלה שונה לכל קבוצה (קבוצה 1 מתחנה 1, קבוצה 2 מתחנה 2 וכו\')? שימי לב: התחנה האחרונה תישאר תמיד אחרונה!')) {
+          socket.emit('admin_scatter_start_stations');
+        }
+      });
+    }
+
     // כרטיסי קבוצות בלייב ומדד רמזים
     function renderTeams(teams) {
       teamsAdminGrid.innerHTML = '';
@@ -504,7 +518,7 @@
       const maxTeams = currentSystemConfig.numTeams || 10;
       Object.values(teams).filter(team => parseInt(team.id) <= maxTeams || team.members.length > 0).forEach(team => {
         const curStationIdx = team.stationOrder[team.currentStepIndex];
-        const station = cachedStations.find(s => s.id === (curStationIdx + 1)) || { id: curStationIdx + 1, name: `תחנה ${curStationIdx + 1}` };
+        const station = cachedStations[curStationIdx] || cachedStations.find(s => s.id === (curStationIdx + 1)) || { id: curStationIdx + 1, name: `תחנה ${curStationIdx + 1}` };
         const answersForSt = team.stationAnswers[station.id] || {};
         const answeredCount = Object.keys(answersForSt).length;
         const totalRemaining = team.stationOrder.length - team.completedStations.length;
@@ -516,6 +530,16 @@
           else if (val) hintsCount += 1;
         });
         const hintsUnlockedStations = Object.keys(hintsUnlockedObj);
+
+        // סינון תחנות רגילות עבור בחירת תחנת התחלה (התחנה הסופית אינה תחנת התחלה חוקית!)
+        const regularStations = cachedStations.filter((s, idx) => {
+          const isFinal = (s.type === 'admin_custom_final' || idx === cachedStations.length - 1 || s.id === 17);
+          return !isFinal;
+        });
+
+        const currentFirstStationIndex = (team.stationOrder && team.stationOrder.length > 0) ? team.stationOrder[0] : 0;
+        const currentFirstStation = cachedStations[currentFirstStationIndex] || cachedStations.find(s => s.id === (currentFirstStationIndex + 1));
+        const currentStartId = team.startStationId || (currentFirstStation ? currentFirstStation.id : 1);
 
         // הוספה לשורת המדד המרוכז
         if (hintsSummaryRow) {
@@ -554,6 +578,26 @@
               ${hintsCount > 0 ? `<div style="font-size: 0.72rem; color: #fde047; margin-top: 3px;">בתחנות מס': ${hintsUnlockedStations.join(', ')}</div>` : '<div style="font-size: 0.72rem; color: #64748b; margin-top: 3px;">לא נלקחו רמזים עדיין</div>'}
             </div>
 
+            <!-- בחירת תחנת התחלה ייעודית לקבוצה -->
+            <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid #3b82f6; border-radius: 8px; padding: 8px 10px; margin: 10px 0;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                <label style="font-size: 0.82rem; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 4px;">
+                  <span>🚩 בחר תחנת התחלה לקבוצה:</span>
+                </label>
+                <span class="start-station-saved-badge" style="display: none; color: #34d399; font-size: 0.75rem; font-weight: 800;">✓ נשמר ועודכן!</span>
+              </div>
+              <select class="select-start-station form-input" data-team="${team.id}" style="width: 100%; background: #0f172a; color: #fbbf24; border: 1px solid #475569; border-radius: 6px; padding: 5px 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
+                ${regularStations.map(st => `
+                  <option value="${st.id}" ${st.id === currentStartId ? 'selected' : ''}>
+                    תחנה ${st.id}: ${st.name}
+                  </option>
+                `).join('')}
+              </select>
+              <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 4px;">
+                הקבוצה תתחיל בתחנה זו, תעבור את כל המסלול ותסיים בתחנת הסיום 🏆
+              </div>
+            </div>
+
             ${team.isGameCompleted ? '<div style="color: #4ade80; font-weight: 900; margin-top: 4px;">🏆 סיימו את המירוץ בהצלחה!</div>' : ''}
             ${team.sabotagedUntil && team.sabotagedUntil > Date.now() ? `<div style="color: #ef4444; font-weight: 900; background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; border-radius: 6px; padding: 4px 8px; margin-top: 6px;">🛑 מוקפאים כעת בריקרול ע"י ${team.sabotageByTeam || 'סבוטאז'}!</div>` : ''}
             ${team.sabotageTriggered ? `<div style="color: #f97316; font-size: 0.82rem; font-weight: 700; margin-top: 4px;">⚡ שיגרו חסימה לקבוצה ${team.sabotageTarget}!</div>` : ''}
@@ -565,6 +609,32 @@
             <button class="btn-small btn-reset" data-team="${team.id}" style="background: #4b5563;">איפוס 🔄</button>
           </div>
         `;
+
+        const selectStart = card.querySelector('.select-start-station');
+        if (selectStart) {
+          selectStart.addEventListener('change', (e) => {
+            const chosenStationId = parseInt(e.target.value);
+            if (!chosenStationId) return;
+
+            if (team.currentStepIndex > 0) {
+              if (!confirm(`${team.name} כבר התחילה להתקדם במסלול (שלב ${team.currentStepIndex + 1}). שינוי תחנת ההתחלה יאפס את מסלול הקבוצה להתחלה מתחנה ${chosenStationId}. להמשיך?`)) {
+                e.target.value = currentStartId;
+                return;
+              }
+            }
+
+            socket.emit('admin_set_team_start_station', {
+              teamId: team.id,
+              startStationId: chosenStationId
+            });
+
+            const badge = card.querySelector('.start-station-saved-badge');
+            if (badge) {
+              badge.style.display = 'inline';
+              setTimeout(() => { badge.style.display = 'none'; }, 2500);
+            }
+          });
+        }
 
         card.querySelector('.btn-advance').addEventListener('click', () => {
           if (confirm(`לקדם את ${team.name} לתחנה הבאה?`)) {

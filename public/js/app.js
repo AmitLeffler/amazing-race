@@ -152,7 +152,8 @@ const CAT_VIDEOS = [
   '/videos/cat_2.mp4',
   '/videos/cat_3.mp4',
   '/videos/cat_4.mp4',
-  '/videos/cat_5.mp4'
+  '/videos/cat_5.mp4',
+  '/videos/cat_6.mp4'
 ];
 
 function getCatVideoForHint(stationId, hintIndex) {
