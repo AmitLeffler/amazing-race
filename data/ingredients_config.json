@@ -1,0 +1,58 @@
+[
+  {
+    "id": 1,
+    "unlockAfterStations": 1,
+    "name": "פתיבר",
+    "desc": "עוגיות פתיבר פריכות – מצרך ראשון שנאסף!",
+    "icon": "🍪",
+    "image": ""
+  },
+  {
+    "id": 2,
+    "unlockAfterStations": 2,
+    "name": "חמאה",
+    "desc": "חמאה איכותית ורכה.",
+    "icon": "🧈",
+    "image": ""
+  },
+  {
+    "id": 3,
+    "unlockAfterStations": 4,
+    "name": "שוקולד",
+    "desc": "שוקולד משובח להמסה מושלמת.",
+    "icon": "🍫",
+    "image": ""
+  },
+  {
+    "id": 4,
+    "unlockAfterStations": 5,
+    "name": "קקאו",
+    "desc": "אבקת קקאו מובחרת.",
+    "icon": "☕",
+    "image": ""
+  },
+  {
+    "id": 5,
+    "unlockAfterStations": 6,
+    "name": "חלב",
+    "desc": "חלב טרי לחיבור כל המרכיבים.",
+    "icon": "🥛",
+    "image": ""
+  },
+  {
+    "id": 6,
+    "unlockAfterStations": 7,
+    "name": "סוכריות",
+    "desc": "סוכריות צבעוניות לציפוי חגיגי.",
+    "icon": "🍬",
+    "image": ""
+  },
+  {
+    "id": 7,
+    "unlockAfterStations": 8,
+    "name": "קוקוסים",
+    "desc": "שבבי קוקוס ריחניים לציפוי מושלם.",
+    "icon": "🥥",
+    "image": ""
+  }
+]

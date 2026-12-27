@@ -5,65 +5,50 @@
     "location": "רחבת הכניסה הראשית",
     "question": "מה הקוד???",
     "answer": "הדר",
+    "image": "",
     "hint": "תנסו לעשות משחק תפקידים",
     "hints": [
       "תנסו לעשות משחק תפקידים"
     ],
     "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 10
+    "solutionLockoutMinutes": 10,
+    "isFinal": false
   },
   {
     "id": 2,
-    "name": "חידת המיכלים – משחק הליטרים",
-    "location": "ליד הברזייה המרכזית",
-    "question": "לפניכם שלושה מיכלי מים: מיכל א' (16 ליטר - מלא כעת), מיכל ב' (11 ליטר - ריק), ומיכל ג' (6 ליטר - ריק). עליכם למזוג מים ממיכל למיכל עד שתגיעו במדויק לכמות היעד: בדיוק 7 ליטר באחד המיכלים!",
-    "answer": "4",
-    "hint": "",
-    "hints": [],
-    "allowSolutionReveal": false,
-    "solutionLockoutMinutes": 10
-  },
-  {
-    "id": 3,
     "name": "פענוח צופן",
     "location": "שדרת העמודים",
     "question": "מהו המספר הבא???",
     "answer": "312211",
+    "image": "",
     "hint": "קראו בקול רם את החידה",
     "hints": [
       "קראו בקול רם את החידה"
     ],
     "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 8
+    "solutionLockoutMinutes": 8,
+    "isFinal": false
   },
   {
-    "id": 4,
+    "id": 3,
     "name": "תמונה אנושית – בריטניה!",
     "location": "מדשאת הפעילות",
     "question": "צרו עם הגוף של כל חברי הקבוצה יחד את הכיתוב 'בריטניה'. צלמו ושלחו למנחה הפעילות, והוא ימסור לכם את קוד הפתיחה:",
     "answer": "לונדון",
+    "image": "",
     "hint": "",
     "hints": [],
     "allowSolutionReveal": false,
-    "solutionLockoutMinutes": 10
+    "solutionLockoutMinutes": 10,
+    "isFinal": false
   },
   {
-    "id": 5,
-    "name": "תחנת חסימה – לוח עצור וסיבוב פרסה 🛑",
-    "location": "ליד הפרגולה",
-    "question": "הגעתם לתחנת החסימה של המירוץ! הצביעו יחד עם חברי הקבוצה כדי לחסום קבוצה יריבה. רוב קולות בקבוצה ישגר מיד סרטון ריקרול שיקפיא אותם ל-15 שניות! בנוסף, אתרו את איש הקשר ביחידה והזינו את קוד המעבר:",
-    "answer": "שקד88",
-    "hint": "",
-    "hints": [],
-    "allowSolutionReveal": false,
-    "solutionLockoutMinutes": 10
-  },
-  {
-    "id": 6,
+    "id": 4,
     "name": "חורשת העצים!",
     "location": "נקודת תצפית מערב",
     "question": "מה הקוד??",
     "answer": "כוורת",
+    "image": "",
     "hint": "יש חשיבות לרקע הפתק של האות וצבע האות",
     "hints": [
       "יש חשיבות לרקע הפתק של האות וצבע האות",
@@ -71,76 +56,16 @@
       "יש חשיבות לסדר של האותיות - מרכיבות מילה :)"
     ],
     "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 12
+    "solutionLockoutMinutes": 12,
+    "isFinal": false
   },
   {
-    "id": 7,
-    "name": "צומת הצבעים – משולשי ההיגיון",
-    "location": "צומת השבילים",
-    "question": "התבוננו היטב ברמזים שבתמונה. עליכם לגלות מהו הצבע הנכון במשולש האמצעי (המסומן בעיגול אדום זוהר ⭕), ולבחור בו:",
-    "answer": "ספסל",
-    "hint": "",
-    "hints": [],
-    "allowSolutionReveal": false,
-    "solutionLockoutMinutes": 10
-  },
-  {
-    "id": 8,
-    "name": "מצא את ההבדלים – אתגר המומחים",
-    "location": "חדר הישיבות / מתחם הפעילות",
-    "question": "לפניכם שתי תמונות מורכבות ומלאות פרטים. מסתתרים בהן 10 הבדלים עדינים וקשים ביותר! לחצו על כל הבדל כדי לחשוף אותו. עליכם למצוא את כל 10 ההבדלים כדי לפתוח את התחנה:",
-    "answer": "10",
-    "hint": "לפעמים צריך ללחוץ ליד ההבדל ולא על ההבדל",
-    "hints": [
-      "לפעמים צריך ללחוץ ליד ההבדל ולא על ההבדל"
-    ],
-    "allowSolutionReveal": false,
-    "solutionLockoutMinutes": 10
-  },
-  {
-    "id": 9,
-    "name": "אימוג'ים של סרטים מפורסמים",
-    "location": "מתחם האודיו והמולטימדיה",
-    "question": "זהו לפחות 9 מתוך 10 שמות הסרטים המיוצגים על ידי סדרות האימוג'י הבאות:",
-    "answer": "סרטים",
-    "hint": "תשכילו...",
-    "hints": [
-      "תשכילו..."
-    ],
-    "allowSolutionReveal": false,
-    "solutionLockoutMinutes": 10
-  },
-  {
-    "id": 10,
-    "name": "הקלטה מסתורית",
-    "location": "מתחם השמע המוצל",
-    "question": "לחצו על כפתור ההשמעה, האזינו היטב לצלילים והזינו את הקוד המפוענח:",
-    "answer": "אופק324",
-    "hint": "לפעמים צריך לחשוב הפוך!!",
-    "hints": [
-      "לפעמים צריך לחשוב הפוך!!",
-      "יש בטיקטוק אופציה להפוך סרטון"
-    ],
-    "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 10
-  },
-  {
-    "id": 11,
-    "name": "הסוכן הכפול – מי משקר?",
-    "location": "מעגל הישיבה הקבוצתי",
-    "question": "קראו את החוקים, חשפו את המילים שלכם וזהו מי בתוך הקבוצה קיבל מילה שונה מכולם!",
-    "answer": "שף",
-    "hint": "",
-    "hints": [],
-    "allowSolutionReveal": false,
-    "solutionLockoutMinutes": 10
-  },
-  {
-    "id": 12,
+    "id": 5,
     "name": "התוכניתן במסיכה",
     "location": "??",
     "question": "הזינו את שמו המלא של אותו אדם:",
     "answer": "אור הרשקוביץ",
+    "image": "",
     "hint": "יש זמר שחי בלה לה לנד שכתב עליי שיר",
     "hints": [
       "יש זמר שחי בלה לה לנד שכתב עליי שיר",
@@ -151,70 +76,68 @@
       "אוויר הרים צלול כיין"
     ],
     "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 10
+    "solutionLockoutMinutes": 10,
+    "isFinal": false
   },
   {
-    "id": 13,
+    "id": 6,
     "name": "חידת החטיפה",
     "location": "עמדת שטח 13",
     "question": "הזינו את הקוד הסודי שקיבלתם בעמדה זו:",
     "answer": "4223",
+    "image": "",
     "hint": "יש אדם ומקום בתמונה שקשורים זה לזה!",
     "hints": [
       "יש אדם ומקום בתמונה שקשורים זה לזה!"
     ],
     "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 10
+    "solutionLockoutMinutes": 10,
+    "isFinal": false
   },
   {
-    "id": 14,
-    "name": "וורדל",
+    "id": 7,
+    "name": "וורדלללל",
     "location": "עמדת שטח 14",
     "question": "מה מילת הוורדל היומית?",
     "answer": "2468",
+    "image": "/uploads/stations/1798398098629_2jfxhi.png",
     "hint": "נו באמת",
     "hints": [
       "נו באמת"
     ],
     "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 10
+    "solutionLockoutMinutes": 1,
+    "isFinal": false
   },
   {
-    "id": 15,
-    "name": "מילה בתוך מילה",
-    "location": "שולחן העץ הגדול",
-    "question": "הרכיבו מתוך האותיות של המילה 'אוניברסיטה' לפחות 10 מילים תקניות בעברית (בנות 2 אותיות ומעלה):",
-    "answer": "יונה, בירה, סירה, טירה",
-    "hint": "",
-    "hints": [],
-    "allowSolutionReveal": false,
-    "solutionLockoutMinutes": 10
-  },
-  {
-    "id": 16,
+    "id": 8,
     "name": "הסיסמה שנגנבה",
     "location": "עמדת שטח 16",
     "question": "מה הסיסמה??",
     "answer": "6730",
+    "image": "",
     "hint": "תנסו לחשוב עוד קצת!!",
     "hints": [
       "תנסו לחשוב עוד קצת!!",
       "טוב רמז הבא תקבלו את התשובה!!"
     ],
     "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 10
+    "solutionLockoutMinutes": 10,
+    "isFinal": false
   },
   {
-    "id": 17,
+    "id": 9,
     "name": "התחנה הסופית – סיום המירוץ! 🏆",
     "location": "עמדת המנחה המרכזית",
     "question": "כל הכבוד! הגעתם לתחנת הסיום של המירוץ למיליון! הזינו את קוד הגמר שתקבלו מהמנחה:",
-    "answer": "כדורי שוקולד",
+    "answer": "כדורי",
+    "image": "",
     "hint": "אני מאכל עגול",
     "hints": [
       "אני מאכל עגול"
     ],
     "allowSolutionReveal": true,
-    "solutionLockoutMinutes": 5
+    "solutionLockoutMinutes": 5,
+    "isFinal": true
   }
 ]

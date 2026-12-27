@@ -1,9 +1,9 @@
 const express = require('express');
 const http = require('http');
+const os = require('os');
 const { Server } = require('socket.io');
 const path = require('path');
 const fs = require('fs');
-const { STATIONS, INGREDIENTS } = require('./public/js/stations');
 
 const app = express();
 const server = http.createServer(app);
@@ -15,7 +15,16 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_CODE = '281005';
-const CONFIG_FILE = path.join(__dirname, 'data', 'stations_config.json');
+
+const DATA_DIR = path.join(__dirname, 'data');
+const STATIONS_FILE = path.join(DATA_DIR, 'stations_config.json');
+const INGREDIENTS_FILE = path.join(DATA_DIR, 'ingredients_config.json');
+const SETTINGS_FILE = path.join(DATA_DIR, 'game_settings.json');
+const UPLOADS_DIR = path.join(__dirname, 'public', 'uploads');
+
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(path.join(UPLOADS_DIR, 'stations'))) fs.mkdirSync(path.join(UPLOADS_DIR, 'stations'), { recursive: true });
+if (!fs.existsSync(path.join(UPLOADS_DIR, 'ingredients'))) fs.mkdirSync(path.join(UPLOADS_DIR, 'ingredients'), { recursive: true });
 
 // מאגר סרטוני חתולים שונים לכל רמז
 const CAT_VIDEOS = [
@@ -34,86 +43,202 @@ function getCatVideoForHint(stationId, hintIndex) {
   return CAT_VIDEOS[idx];
 }
 
-app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.json());
+function getLocalLanIp() {
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.')) {
+        return net.address;
+      }
+    }
+  }
+  return 'localhost';
+}
 
-// טעינת הגדרות תחנות מקובץ קונפיגורציה
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json({ limit: '25mb' }));
+
+// --- נתוני המשחק הדינמיים (נטענים 100% מקבצי הקונפיגורציה של פאנל המנהלים) ---
+let STATIONS = [];
+let INGREDIENTS = [];
+let gameSettings = {
+  gameTitle: 'המירוץ למיליון',
+  ingredientsBarTitle: 'מצרכים שנאספו במירוץ',
+  victoryTitle: 'כל הכבוד! סיימתם את המירוץ!',
+  victorySubtitle: 'השלמתם בהצלחה את כל התחנות במשחק!',
+  victoryTaskTitle: 'המשימה הסופית:',
+  victoryTaskText: 'גשו מיד אל המנחה לקבלת ההנחיות האחרונות!'
+};
+
+function sanitizeStation(raw, fallbackId) {
+  const id = parseInt(raw.id) || fallbackId || 1;
+  const hintsArr = Array.isArray(raw.hints)
+    ? raw.hints.map(h => String(h).trim()).filter(h => h.length > 0)
+    : (raw.hint && String(raw.hint).trim() ? [String(raw.hint).trim()] : []);
+  const parsedLockout = parseInt(raw.solutionLockoutMinutes);
+  return {
+    id,
+    name: String(raw.name || `תחנה ${id}`).trim(),
+    location: raw.location !== undefined ? String(raw.location).trim() : '',
+    question: raw.question !== undefined ? String(raw.question) : '',
+    answer: raw.answer !== undefined ? String(raw.answer).trim() : '',
+    image: raw.image !== undefined ? String(raw.image).trim() : '',
+    hint: hintsArr[0] || '',
+    hints: hintsArr,
+    allowSolutionReveal: raw.allowSolutionReveal !== false && raw.allowSolutionReveal !== 'false',
+    solutionLockoutMinutes: isNaN(parsedLockout) ? 10 : Math.max(0, parsedLockout),
+    isFinal: raw.isFinal === true || raw.isFinal === 'true' || raw.type === 'admin_custom_final'
+  };
+}
+
+function normalizeStationsOrder() {
+  // תחנת הסיום (אם מסומנת) תמיד נשארת בסוף המערך
+  const finalStations = STATIONS.filter(s => s.isFinal);
+  let finalStation = null;
+  if (finalStations.length > 0) {
+    finalStation = finalStations[finalStations.length - 1];
+    STATIONS.forEach(s => {
+      if (s !== finalStation) s.isFinal = false;
+    });
+  }
+
+  const normalStations = STATIONS.filter(s => s !== finalStation);
+  normalStations.sort((a, b) => a.id - b.id);
+
+  // וידוא מזהים עוקבים ונקיים 1..N
+  normalStations.forEach((s, idx) => {
+    s.id = idx + 1;
+  });
+
+  if (finalStation) {
+    finalStation.id = normalStations.length + 1;
+    STATIONS = [...normalStations, finalStation];
+  } else {
+    STATIONS = [...normalStations];
+  }
+}
+
 function loadStationConfigs() {
   try {
-    if (fs.existsSync(CONFIG_FILE)) {
-      const data = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    if (fs.existsSync(STATIONS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(STATIONS_FILE, 'utf8'));
       if (Array.isArray(data)) {
-        data.forEach(cfg => {
-          const st = STATIONS.find(s => s.id === cfg.id);
-          if (st) {
-            if (cfg.name !== undefined && cfg.name !== '') st.name = cfg.name;
-            if (cfg.location !== undefined && cfg.location !== '') st.location = cfg.location;
-            if (cfg.question !== undefined && cfg.question !== '') st.question = cfg.question;
-            if (cfg.answer !== undefined && cfg.answer !== '') {
-              st.answer = cfg.answer;
-              st.solution = cfg.answer;
-              if (Array.isArray(st.validAnswers)) {
-                if (!st.validAnswers.includes(cfg.answer)) {
-                  st.validAnswers.unshift(cfg.answer);
-                }
-              } else {
-                st.validAnswers = [cfg.answer];
-              }
-            }
-            if (Array.isArray(cfg.hints)) {
-              st.hints = cfg.hints.map(h => String(h).trim()).filter(h => h.length > 0);
-              st.hint = st.hints[0] || '';
-            } else if (cfg.hint !== undefined && cfg.hint !== '') {
-              st.hint = cfg.hint;
-              st.hints = [cfg.hint];
-            } else if (cfg.hints === undefined && cfg.hint === undefined) {
-              if (st.hint) st.hints = [st.hint];
-              else st.hints = [];
-            }
-            if (cfg.allowSolutionReveal !== undefined) {
-              st.allowSolutionReveal = cfg.allowSolutionReveal;
-            }
-            if (cfg.solutionLockoutMinutes !== undefined) {
-              const lm = parseInt(cfg.solutionLockoutMinutes);
-              st.solutionLockoutMinutes = isNaN(lm) ? 10 : Math.max(0, lm);
-            }
-          }
-        });
+        STATIONS = data.map((cfg, idx) => sanitizeStation(cfg, idx + 1));
+        normalizeStationsOrder();
       }
     } else {
+      STATIONS = [];
       saveStationConfigs();
     }
   } catch (err) {
     console.error('Error loading stations config:', err);
+    STATIONS = [];
   }
 }
 
-// שמירת הגדרות תחנות לקובץ
 function saveStationConfigs() {
   try {
-    STATIONS.sort((a, b) => a.id - b.id);
-    const dataToSave = STATIONS.map(s => {
-      const hintsArr = Array.isArray(s.hints) ? s.hints : (s.hint ? [s.hint] : []);
-      return {
-        id: s.id,
-        name: s.name,
-        location: s.location || '',
-        question: s.question || '',
-        answer: s.answer || '',
-        hint: (hintsArr && hintsArr[0]) || s.hint || '',
-        hints: hintsArr,
-        allowSolutionReveal: s.allowSolutionReveal !== false,
-        solutionLockoutMinutes: (typeof s.solutionLockoutMinutes === 'number' ? s.solutionLockoutMinutes : 10)
-      };
-    });
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(dataToSave, null, 2), 'utf8');
+    normalizeStationsOrder();
+    fs.writeFileSync(STATIONS_FILE, JSON.stringify(STATIONS, null, 2), 'utf8');
   } catch (err) {
     console.error('Error saving stations config:', err);
   }
 }
 
-// פונקציית עדכון תחנה גלובלית (שם, מספר, מיקום, שאלה, תשובה, רמזים, אפשרות חשיפת פתרון)
-function applyStationUpdate({ stationId, newId, name, location, question, answer, hint, hints, allowSolutionReveal, solutionLockoutMinutes }) {
+function sanitizeIngredient(raw, fallbackId) {
+  const id = parseInt(raw.id) || fallbackId || 1;
+  const unlockAfter = parseInt(raw.unlockAfterStations);
+  return {
+    id,
+    unlockAfterStations: isNaN(unlockAfter) ? 1 : Math.max(1, unlockAfter),
+    name: String(raw.name || `מצרך ${id}`).trim(),
+    desc: raw.desc !== undefined ? String(raw.desc).trim() : '',
+    icon: raw.icon !== undefined && String(raw.icon).trim() !== '' ? String(raw.icon).trim() : '🎁',
+    image: raw.image !== undefined ? String(raw.image).trim() : ''
+  };
+}
+
+function loadIngredientConfigs() {
+  try {
+    if (fs.existsSync(INGREDIENTS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(INGREDIENTS_FILE, 'utf8'));
+      if (Array.isArray(data)) {
+        INGREDIENTS = data.map((cfg, idx) => sanitizeIngredient(cfg, idx + 1));
+        INGREDIENTS.sort((a, b) => a.unlockAfterStations - b.unlockAfterStations || a.id - b.id);
+      }
+    } else {
+      INGREDIENTS = [];
+      saveIngredientConfigs();
+    }
+  } catch (err) {
+    console.error('Error loading ingredients config:', err);
+    INGREDIENTS = [];
+  }
+}
+
+function saveIngredientConfigs() {
+  try {
+    INGREDIENTS.sort((a, b) => a.unlockAfterStations - b.unlockAfterStations || a.id - b.id);
+    fs.writeFileSync(INGREDIENTS_FILE, JSON.stringify(INGREDIENTS, null, 2), 'utf8');
+  } catch (err) {
+    console.error('Error saving ingredients config:', err);
+  }
+}
+
+function loadGameSettings() {
+  try {
+    if (fs.existsSync(SETTINGS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+      if (data && typeof data === 'object') {
+        gameSettings = { ...gameSettings, ...data };
+      }
+    } else {
+      saveGameSettings();
+    }
+  } catch (err) {
+    console.error('Error loading game settings:', err);
+  }
+}
+
+function saveGameSettings() {
+  try {
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(gameSettings, null, 2), 'utf8');
+  } catch (err) {
+    console.error('Error saving game settings:', err);
+  }
+}
+
+loadStationConfigs();
+loadIngredientConfigs();
+loadGameSettings();
+
+// --- אימות תשובה מחמיר: מתקבלת אך ורק התשובה שהוגדרה בפאנל המנהלים! ---
+function normalizeAnswerText(val) {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '');
+}
+
+function isAnswerStrictlyCorrect(station, submittedRaw) {
+  if (!station) return false;
+  const expectedRaw = String(station.answer || '').trim();
+  if (!expectedRaw) return false;
+
+  const submittedNorm = normalizeAnswerText(submittedRaw);
+  if (!submittedNorm) return false;
+
+  // רק התשובה שמוגדרת בדף המנהלים תתקבל (אם המנהל הפריד אפשרויות במפורש ע"י |, נבדוק כל אחת מהן במדויק)
+  const allowedList = expectedRaw
+    .split('|')
+    .map(part => normalizeAnswerText(part))
+    .filter(part => part.length > 0);
+
+  return allowedList.includes(submittedNorm);
+}
+
+// --- CRUD לתחנות ---
+function applyStationUpdate({ stationId, newId, name, location, question, answer, image, hint, hints, allowSolutionReveal, solutionLockoutMinutes, isFinal }) {
   const sId = parseInt(stationId);
   const st = STATIONS.find(s => s.id === sId);
   if (!st) return null;
@@ -127,36 +252,24 @@ function applyStationUpdate({ stationId, newId, name, location, question, answer
     st.solutionLockoutMinutes = isNaN(lm) ? 10 : Math.max(0, lm);
   }
 
+  if (isFinal !== undefined) {
+    const wantFinal = (isFinal === true || isFinal === 'true');
+    if (wantFinal) {
+      STATIONS.forEach(s => { s.isFinal = false; });
+      st.isFinal = true;
+    } else {
+      st.isFinal = false;
+    }
+  }
+
   if (name !== undefined && String(name).trim() !== '') {
     st.name = String(name).trim();
   }
 
-  if (newId !== undefined && newId !== '' && parseInt(newId) !== sId) {
-    const targetId = parseInt(newId);
-    if (!isNaN(targetId) && targetId > 0) {
-      const existingWithTargetId = STATIONS.find(s => s.id === targetId);
-      if (existingWithTargetId) {
-        existingWithTargetId.id = sId;
-      }
-      st.id = targetId;
-      STATIONS.sort((a, b) => a.id - b.id);
-    }
-  }
-
-  if (location !== undefined) st.location = location;
-  if (question !== undefined) st.question = question;
-  if (answer !== undefined && String(answer).trim() !== '') {
-    st.answer = String(answer).trim();
-    st.solution = st.answer; // סנכרון מלא לפאנל המנהלים
-    if (Array.isArray(st.validAnswers)) {
-      st.validAnswers = st.validAnswers.filter(a => !a.includes('?'));
-      if (!st.validAnswers.includes(st.answer)) {
-        st.validAnswers.unshift(st.answer);
-      }
-    } else {
-      st.validAnswers = [st.answer];
-    }
-  }
+  if (location !== undefined) st.location = String(location).trim();
+  if (question !== undefined) st.question = String(question);
+  if (answer !== undefined) st.answer = String(answer).trim();
+  if (image !== undefined) st.image = String(image).trim();
 
   if (hints !== undefined && Array.isArray(hints)) {
     st.hints = hints.map(h => String(h).trim()).filter(h => h.length > 0);
@@ -166,105 +279,152 @@ function applyStationUpdate({ stationId, newId, name, location, question, answer
     st.hints = st.hint ? [st.hint] : [];
   }
 
+  // שינוי מיקום מספרי (אם לא תחנת סיום)
+  if (!st.isFinal && newId !== undefined && newId !== '' && parseInt(newId) !== sId) {
+    const targetId = parseInt(newId);
+    if (!isNaN(targetId) && targetId > 0) {
+      const existingWithTargetId = STATIONS.find(s => s.id === targetId && !s.isFinal);
+      if (existingWithTargetId) {
+        existingWithTargetId.id = sId;
+      }
+      st.id = targetId;
+    }
+  }
+
   saveStationConfigs();
+  refreshAllTeamRoutes();
   return st;
 }
 
-// הוספת תחנה חדשה למשחק
-function addStation({ id, name, location, question, answer, hint, hints, allowSolutionReveal, solutionLockoutMinutes }) {
-  const finalStation = STATIONS.find(s => s.type === 'admin_custom_final' || s.id === 17);
+function addStation({ id, name, location, question, answer, image, hint, hints, allowSolutionReveal, solutionLockoutMinutes, isFinal }) {
+  const wantFinal = (isFinal === true || isFinal === 'true');
+  if (wantFinal) {
+    STATIONS.forEach(s => { s.isFinal = false; });
+  }
+
+  const finalStation = STATIONS.find(s => s.isFinal);
   const normalStations = STATIONS.filter(s => s !== finalStation);
 
-  const newId = parseInt(id) || (normalStations.length + 1);
-  const hintsArr = Array.isArray(hints) ? hints.map(h => String(h).trim()).filter(h => h.length > 0) : (hint ? [String(hint).trim()] : []);
+  const requestedPos = parseInt(id);
+  const hintsArr = Array.isArray(hints)
+    ? hints.map(h => String(h).trim()).filter(h => h.length > 0)
+    : (hint && String(hint).trim() ? [String(hint).trim()] : []);
   const parsedLockout = parseInt(solutionLockoutMinutes);
-  const finalLockout = isNaN(parsedLockout) ? 10 : Math.max(0, parsedLockout);
+
   const newStation = {
-    id: newId,
-    name: name || `תחנה ${newId}`,
-    badge: 'אתגר שטח 🗺️',
-    type: 'admin_custom',
-    location: location || '',
-    question: question || '',
-    answer: answer || '1',
-    solution: answer || '1',
-    validAnswers: answer ? [answer] : ['1'],
+    id: !isNaN(requestedPos) && requestedPos > 0 ? requestedPos : normalStations.length + 1,
+    name: String(name || `תחנה ${normalStations.length + 1}`).trim(),
+    location: location !== undefined ? String(location).trim() : '',
+    question: question !== undefined ? String(question) : '',
+    answer: answer !== undefined ? String(answer).trim() : '',
+    image: image !== undefined ? String(image).trim() : '',
     hint: hintsArr[0] || '',
     hints: hintsArr,
-    allowSolutionReveal: allowSolutionReveal !== false,
-    solutionLockoutMinutes: finalLockout
+    allowSolutionReveal: allowSolutionReveal !== false && allowSolutionReveal !== 'false',
+    solutionLockoutMinutes: isNaN(parsedLockout) ? 10 : Math.max(0, parsedLockout),
+    isFinal: wantFinal
   };
 
-  normalStations.push(newStation);
-  normalStations.sort((a, b) => a.id - b.id);
-
-  if (finalStation) {
-    finalStation.id = normalStations.length + 1;
-    finalStation.name = "התחנה הסופית – סיום המירוץ! 🏆";
-    STATIONS.length = 0;
-    STATIONS.push(...normalStations, finalStation);
+  if (wantFinal) {
+    STATIONS.push(newStation);
   } else {
-    STATIONS.length = 0;
-    STATIONS.push(...normalStations);
+    const insertIdx = !isNaN(requestedPos) && requestedPos > 0
+      ? Math.min(Math.max(0, requestedPos - 1), normalStations.length)
+      : normalStations.length;
+    normalStations.splice(insertIdx, 0, newStation);
+    normalStations.forEach((s, i) => { s.id = i + 1; });
+    STATIONS = finalStation ? [...normalStations, finalStation] : [...normalStations];
   }
 
   saveStationConfigs();
-
-  for (const [tId, team] of Object.entries(teams)) {
-    if (!team.isGameCompleted) {
-      team.stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, team.startStationId);
-    }
-  }
-
+  refreshAllTeamRoutes();
   return newStation;
 }
 
-// מחיקת תחנה (אלא אם זו תחנת הסיום)
 function deleteStation(stationId) {
   const sId = parseInt(stationId);
-  const st = STATIONS.find(s => s.id === sId);
-  if (!st || st.type === 'admin_custom_final') {
-    return false;
-  }
+  const idx = STATIONS.findIndex(s => s.id === sId);
+  if (idx === -1) return false;
 
-  const idx = STATIONS.indexOf(st);
-  if (idx !== -1) {
-    STATIONS.splice(idx, 1);
-  }
-
-  const finalStation = STATIONS.find(s => s.type === 'admin_custom_final');
-  const normalStations = STATIONS.filter(s => s !== finalStation);
-  normalStations.sort((a, b) => a.id - b.id);
-
-  normalStations.forEach((s, i) => {
-    s.id = i + 1;
-  });
-
-  if (finalStation) {
-    finalStation.id = normalStations.length + 1;
-    STATIONS.length = 0;
-    STATIONS.push(...normalStations, finalStation);
-  }
-
+  STATIONS.splice(idx, 1);
   saveStationConfigs();
-
-  for (const [tId, team] of Object.entries(teams)) {
-    if (!team.isGameCompleted) {
-      team.stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, team.startStationId);
-      if (team.currentStepIndex >= team.stationOrder.length) {
-        team.currentStepIndex = Math.max(0, team.stationOrder.length - 1);
-      }
-    }
-  }
-
+  refreshAllTeamRoutes();
   return true;
 }
 
-loadStationConfigs();
+function clearAllStations() {
+  STATIONS = [];
+  saveStationConfigs();
+  for (const team of Object.values(teams)) {
+    team.stationOrder = [];
+    team.currentStepIndex = 0;
+    team.completedStations = [];
+    team.stationAnswers = {};
+    team.isGameCompleted = false;
+    team.finishRank = null;
+    team.finishedAt = null;
+  }
+}
 
+// --- CRUD למצרכים / פרסים ---
+function addIngredient({ name, desc, icon, image, unlockAfterStations }) {
+  const maxId = INGREDIENTS.reduce((max, i) => Math.max(max, i.id), 0);
+  const newIng = sanitizeIngredient({
+    id: maxId + 1,
+    name,
+    desc,
+    icon,
+    image,
+    unlockAfterStations
+  }, maxId + 1);
+  INGREDIENTS.push(newIng);
+  saveIngredientConfigs();
+  syncIngredientsForAllTeams();
+  return newIng;
+}
+
+function updateIngredient({ ingredientId, name, desc, icon, image, unlockAfterStations }) {
+  const ingId = parseInt(ingredientId);
+  const ing = INGREDIENTS.find(i => i.id === ingId);
+  if (!ing) return null;
+
+  if (name !== undefined && String(name).trim() !== '') ing.name = String(name).trim();
+  if (desc !== undefined) ing.desc = String(desc).trim();
+  if (icon !== undefined && String(icon).trim() !== '') ing.icon = String(icon).trim();
+  if (image !== undefined) ing.image = String(image).trim();
+  if (unlockAfterStations !== undefined) {
+    const u = parseInt(unlockAfterStations);
+    if (!isNaN(u) && u >= 1) ing.unlockAfterStations = u;
+  }
+
+  saveIngredientConfigs();
+  syncIngredientsForAllTeams();
+  return ing;
+}
+
+function deleteIngredient(ingredientId) {
+  const ingId = parseInt(ingredientId);
+  const idx = INGREDIENTS.findIndex(i => i.id === ingId);
+  if (idx === -1) return false;
+  INGREDIENTS.splice(idx, 1);
+  saveIngredientConfigs();
+  syncIngredientsForAllTeams();
+  return true;
+}
+
+function syncIngredientsForAllTeams() {
+  const validIds = new Set(INGREDIENTS.map(i => i.id));
+  for (const [tId, team] of Object.entries(teams)) {
+    team.unlockedIngredients = (team.unlockedIngredients || []).filter(id => validIds.has(id));
+    checkAndUnlockIngredients(team);
+    emitTeamState(tId);
+  }
+}
+
+// --- הגדרות מערכת וקבוצות ---
 let systemConfig = {
   strictMode: true,
-  requiredMode: 'three_quarters', // 'three_quarters' (לפחות 3/4 מהמחוברים, לא כולם), 'half', 'single'
+  requiredMode: 'three_quarters', // 'three_quarters' | 'half' | 'single'
   minRequiredAnswers: 1,
   numTeams: 10,
   staggerRoutes: false
@@ -272,56 +432,80 @@ let systemConfig = {
 
 const teams = {};
 
-// סידור תחנות לקבוצה: כברירת מחדל מסלול ליניארי מוסדר (1 עד הסוף לכולן), עם אפשרות לקביעת תחנת התחלה אישית
+function getFinalStationIndex() {
+  if (STATIONS.length === 0) return -1;
+  const markedIdx = STATIONS.findIndex(s => s.isFinal);
+  if (markedIdx !== -1) return markedIdx;
+  return STATIONS.length - 1;
+}
+
+// סידור תחנות לקבוצה: התחנה האחרונה (תחנת הסיום) תמיד בסוף המסלול!
 function generateStationOrderForTeam(teamIndex, customStartStationId = null) {
   const total = STATIONS.length;
-  if (total <= 1) return [0];
+  if (total === 0) return [];
+  if (total === 1) return [0];
 
-  const intermediateCount = total - 1; // כל התחנות למעט התחנה הסופית
-  const regularStationIndices = Array.from({ length: intermediateCount }, (_, i) => i);
+  const finalIdx = getFinalStationIndex();
+  const regularStationIndices = [];
+  for (let i = 0; i < total; i++) {
+    if (i !== finalIdx) regularStationIndices.push(i);
+  }
+  const intermediateCount = regularStationIndices.length;
 
   if (customStartStationId !== null && customStartStationId !== undefined) {
     const targetId = parseInt(customStartStationId);
-    const foundIdx = regularStationIndices.findIndex(idx => STATIONS[idx] && STATIONS[idx].id === targetId);
-    if (foundIdx !== -1) {
+    const foundPos = regularStationIndices.findIndex(idx => STATIONS[idx] && STATIONS[idx].id === targetId);
+    if (foundPos !== -1) {
       const reordered = [];
       for (let i = 0; i < intermediateCount; i++) {
-        reordered.push(regularStationIndices[(foundIdx + i) % intermediateCount]);
+        reordered.push(regularStationIndices[(foundPos + i) % intermediateCount]);
       }
-      reordered.push(total - 1); // התחנה הסופית תמיד אחרונה בהחלט!
+      reordered.push(finalIdx);
       return reordered;
     }
   }
 
   if (!systemConfig.staggerRoutes) {
-    // כל הקבוצות מתחילות מתחנה 1 ועוברות את כל התחנות לפי הסדר עד תחנת הסיום!
-    regularStationIndices.push(total - 1);
-    return regularStationIndices;
+    return [...regularStationIndices, finalIdx];
   }
 
-  // מצב פיזור: רוטציה מעגלית של תחנות הביניים, תחנת הסיום תמיד אחרונה
   const startOffset = (teamIndex * 2 + 1) % intermediateCount;
   const reordered = [];
   for (let i = 0; i < intermediateCount; i++) {
     reordered.push(regularStationIndices[(startOffset + i) % intermediateCount]);
   }
-  reordered.push(total - 1);
+  reordered.push(finalIdx);
   return reordered;
 }
 
-// קביעת תחנת התחלה אישית לקבוצה (התחנה הסופית תמיד תהיה אחרונה!)
+function refreshAllTeamRoutes() {
+  for (const [tId, team] of Object.entries(teams)) {
+    if (!team.isGameCompleted) {
+      team.stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, team.startStationId);
+      if (team.stationOrder.length === 0) {
+        team.currentStepIndex = 0;
+      } else if (team.currentStepIndex >= team.stationOrder.length) {
+        team.currentStepIndex = team.stationOrder.length - 1;
+      }
+    }
+  }
+}
+
+// קביעת תחנת התחלה אישית לקבוצה (התחנה הסופית תמיד נשארת אחרונה!)
 function setTeamStartStation(teamId, startStationId) {
   const tId = String(teamId);
   if (!teams[tId]) return { error: 'קבוצה לא נמצאה' };
+  if (STATIONS.length === 0) return { error: 'אין תחנות מוגדרות במערכת' };
 
   const sId = parseInt(startStationId);
   const st = STATIONS.find(s => s.id === sId);
-  const finalStation = STATIONS.find(s => s.type === 'admin_custom_final' || s.id === 17) || STATIONS[STATIONS.length - 1];
+  const finalIdx = getFinalStationIndex();
+  const finalStation = finalIdx >= 0 ? STATIONS[finalIdx] : null;
 
   if (!st) {
     return { error: 'תחנה לא נמצאה' };
   }
-  if (finalStation && st.id === finalStation.id) {
+  if (STATIONS.length > 1 && finalStation && st.id === finalStation.id) {
     return { error: 'התחנה הסופית חייבת להיות תמיד אחרונה ולא יכולה להיות תחנת התחלה!' };
   }
 
@@ -337,21 +521,21 @@ function setTeamStartStation(teamId, startStationId) {
   teams[tId].unlockedSolutions = {};
   teams[tId].activeHintPenalty = null;
   teams[tId].activeSolutionPenalty = null;
-  teams[tId].sabotageVotes = {};
   teams[tId].sabotagedUntil = null;
-  teams[tId].lockoutUntil = null;
   teams[tId].isGameCompleted = false;
+  teams[tId].finishRank = null;
+  teams[tId].finishedAt = null;
   teams[tId].currentStationStartedAt = Date.now();
 
+  recalculateFinishRanks();
   emitTeamState(tId);
   notifyAdmin();
   return { success: true, team: teams[tId] };
 }
 
-// פיזור תחנות התחלה שונות לכל הקבוצות (התחנה הסופית נשארת אחרונה לכולן)
 function scatterStartStations() {
-  const finalStation = STATIONS.find(s => s.type === 'admin_custom_final' || s.id === 17) || STATIONS[STATIONS.length - 1];
-  const regularStations = STATIONS.filter(s => s !== finalStation);
+  const finalIdx = getFinalStationIndex();
+  const regularStations = STATIONS.filter((_, idx) => idx !== finalIdx);
   if (regularStations.length === 0) return;
 
   const teamKeys = Object.keys(teams).sort((a, b) => parseInt(a) - parseInt(b));
@@ -361,34 +545,75 @@ function scatterStartStations() {
   });
 }
 
-// יצירה והבטחת קיום של קבוצות עד המספר המבוקש (דיפולט: 10)
+function createTeamObject(teamId) {
+  const i = parseInt(teamId) || 1;
+  return {
+    id: String(teamId),
+    name: `קבוצה ${teamId}`,
+    currentStepIndex: 0,
+    currentStationStartedAt: Date.now(),
+    startStationId: STATIONS.length > 0 ? STATIONS[0].id : 1,
+    stationOrder: generateStationOrderForTeam(i, STATIONS.length > 0 ? STATIONS[0].id : 1),
+    completedStations: [],
+    members: [],
+    stationAnswers: {},
+    unlockedIngredients: [],
+    hintVotes: {},
+    unlockedHints: {},
+    solutionVotes: {},
+    unlockedSolutions: {},
+    activeHintPenalty: null,
+    activeSolutionPenalty: null,
+    sabotagedUntil: null,
+    sabotageType: null,
+    sabotageByTeam: null,
+    isGameCompleted: false,
+    finishRank: null,
+    finishedAt: null
+  };
+}
+
+function getFinishedLeaderboard() {
+  return Object.values(teams)
+    .filter(t => t.isGameCompleted)
+    .sort((a, b) => (a.finishedAt || 0) - (b.finishedAt || 0))
+    .map((t, idx) => ({
+      teamId: t.id,
+      teamName: t.name,
+      rank: idx + 1,
+      finishedAt: t.finishedAt || null
+    }));
+}
+
+function recalculateFinishRanks() {
+  const finished = Object.values(teams)
+    .filter(t => t.isGameCompleted)
+    .sort((a, b) => (a.finishedAt || 0) - (b.finishedAt || 0));
+
+  for (const team of Object.values(teams)) {
+    if (!team.isGameCompleted) {
+      team.finishRank = null;
+      team.finishedAt = null;
+    }
+  }
+
+  finished.forEach((team, idx) => {
+    team.finishRank = idx + 1;
+  });
+
+  return finished.map(t => ({
+    teamId: t.id,
+    teamName: t.name,
+    rank: t.finishRank,
+    finishedAt: t.finishedAt
+  }));
+}
+
 function ensureTeams(count = 10) {
   for (let i = 1; i <= count; i++) {
     const teamId = String(i);
     if (!teams[teamId]) {
-      teams[teamId] = {
-        id: teamId,
-        name: `קבוצה ${i}`,
-        currentStepIndex: 0,
-        currentStationStartedAt: Date.now(),
-        startStationId: 1,
-        stationOrder: generateStationOrderForTeam(i, 1),
-        completedStations: [],
-        members: [],
-        stationAnswers: {},
-        unlockedIngredients: [],
-        hintVotes: {},
-        unlockedHints: {},
-        solutionVotes: {},
-        unlockedSolutions: {},
-        sabotageVotes: {},
-        sabotagedUntil: null,
-        sabotageType: null,
-        sabotageByTeam: null,
-        lockoutUntil: null,
-        doubleAgentUserId: null,
-        isGameCompleted: false
-      };
+      teams[teamId] = createTeamObject(teamId);
     }
   }
 }
@@ -422,12 +647,11 @@ function checkAndUnlockIngredients(team) {
   return newlyUnlocked;
 }
 
-// קידום קבוצה לתחנה הבאה
 function advanceTeamToNextStation(team, currentStation) {
   const tId = team.id;
   team.activeHintPenalty = null;
   team.activeSolutionPenalty = null;
-  if (!team.completedStations.includes(currentStation.id)) {
+  if (currentStation && !team.completedStations.includes(currentStation.id)) {
     team.completedStations.push(currentStation.id);
   }
 
@@ -440,89 +664,46 @@ function advanceTeamToNextStation(team, currentStation) {
   }
 
   if (team.currentStepIndex >= team.stationOrder.length - 1) {
-    team.isGameCompleted = true;
+    if (!team.isGameCompleted) {
+      team.isGameCompleted = true;
+      team.finishedAt = Date.now();
+    }
+    const leaderboard = recalculateFinishRanks();
     io.to(`team_${tId}`).emit('game_victory', {
       teamName: team.name,
+      finishRank: team.finishRank,
+      leaderboard,
       completedStations: team.completedStations.length,
       totalIngredients: team.unlockedIngredients.length
     });
+    // עדכון טבלת המיקומים אצל שאר הקבוצות שכבר סיימו
+    for (const other of Object.values(teams)) {
+      if (other.id !== tId && other.isGameCompleted) {
+        emitTeamState(other.id);
+      }
+    }
   } else {
     team.currentStepIndex++;
     team.currentStationStartedAt = Date.now();
-    const nextStationIndex = team.stationOrder[team.currentStepIndex];
-    if (STATIONS[nextStationIndex] && STATIONS[nextStationIndex].id === 11 && team.members.length > 0) {
-      const randIdx = Math.floor(Math.random() * team.members.length);
-      team.doubleAgentUserId = team.members[randIdx].id;
-    }
-
     io.to(`team_${tId}`).emit('station_advanced', {
-      completedStationId: currentStation.id,
+      completedStationId: currentStation ? currentStation.id : null,
       nextStepIndex: team.currentStepIndex
     });
   }
 }
 
-// שיגור ריקרול לקבוצה שנבחרה ברוב קולות בתחנת החסימה
-function triggerBlockingSabotage(team) {
-  const tId = team.id;
-  const voteCounts = {};
-  Object.values(team.sabotageVotes || {}).forEach(tid => {
-    voteCounts[tid] = (voteCounts[tid] || 0) + 1;
-  });
-
-  let electedTarget = null;
-  let maxVotes = -1;
-  for (const [tid, cnt] of Object.entries(voteCounts)) {
-    if (cnt > maxVotes) {
-      maxVotes = cnt;
-      electedTarget = tid;
-    }
-  }
-
-  if (!electedTarget) {
-    electedTarget = [1, 2, 3, 4, 5, 6, 7, 8].find(t => String(t) !== String(tId)) || '2';
-  }
-
-  team.sabotageTriggered = true;
-  team.sabotageTarget = String(electedTarget);
-  const targetTeam = teams[electedTarget];
-  if (targetTeam) {
-    targetTeam.sabotagedUntil = Date.now() + 15000;
-    targetTeam.sabotageType = 'sabotage';
-    targetTeam.sabotageByTeam = team.name || `קבוצה ${tId}`;
-  }
-
-  // שיגור ריקרול לקבוצה שנבחרה ברוב קולות
-  io.to(`team_${electedTarget}`).emit('sabotage_alert', {
-    byTeam: team.name || `קבוצה ${tId}`,
-    type: 'sabotage',
-    durationSeconds: 15
-  });
-
-  io.to(`team_${tId}`).emit('sabotage_launched', {
-    targetTeamId: electedTarget,
-    message: `לפחות חצי מהקבוצה אישרה מעבר! שיגרתם בהצלחה ריקרול לקבוצה ${electedTarget} שנבחרה ברוב קולות!`
-  });
-
-  emitTeamState(electedTarget);
-}
-
 function checkStationAdvance(team) {
-  if (!team || team.isGameCompleted) return;
+  if (!team || team.isGameCompleted || team.stationOrder.length === 0) return;
   const currentStationIndex = team.stationOrder[team.currentStepIndex];
   const currentStation = STATIONS[currentStationIndex];
   if (!currentStation) return;
 
-  const isBlocking = (currentStation.id === 5 || currentStation.isBlockingStation || currentStation.type === 'blocking_station');
   const answersForCurStation = team.stationAnswers[currentStation.id] || {};
   const activeAnsweredUsers = Object.keys(answersForCurStation).filter(uId => team.members.some(m => m.id === uId));
   const answeredCount = activeAnsweredUsers.length;
-  const requiredCount = isBlocking ? Math.max(1, Math.ceil(team.members.length / 2)) : getRequiredAnswersCount(team);
+  const requiredCount = getRequiredAnswersCount(team);
 
   if (answeredCount >= requiredCount && requiredCount > 0) {
-    if (isBlocking && !team.sabotageTriggered) {
-      triggerBlockingSabotage(team);
-    }
     advanceTeamToNextStation(team, currentStation);
   }
 }
@@ -554,29 +735,7 @@ io.on('connection', (socket) => {
   socket.on('join_team', ({ teamId, memberName, userId }) => {
     currentTeamId = String(teamId);
     if (!teams[currentTeamId]) {
-      teams[currentTeamId] = {
-        id: currentTeamId,
-        name: `קבוצה ${currentTeamId}`,
-        currentStepIndex: 0,
-        currentStationStartedAt: Date.now(),
-        startStationId: 1,
-        stationOrder: generateStationOrderForTeam(parseInt(currentTeamId) || 1, 1),
-        completedStations: [],
-        members: [],
-        stationAnswers: {},
-        unlockedIngredients: [],
-        hintVotes: {},
-        unlockedHints: {},
-        solutionVotes: {},
-        unlockedSolutions: {},
-        sabotageVotes: {},
-        sabotagedUntil: null,
-        sabotageType: null,
-        sabotageByTeam: null,
-        lockoutUntil: null,
-        doubleAgentUserId: null,
-        isGameCompleted: false
-      };
+      teams[currentTeamId] = createTeamObject(currentTeamId);
     }
 
     const team = teams[currentTeamId];
@@ -586,7 +745,6 @@ io.on('connection', (socket) => {
       socketId: socket.id
     };
 
-    // מסירים את המשתמש/הסוקט מכל קבוצה אחרת
     for (const [tId, otherTeam] of Object.entries(teams)) {
       if (tId !== currentTeamId) {
         const bCount = otherTeam.members.length;
@@ -606,18 +764,13 @@ io.on('connection', (socket) => {
       team.members.push(currentUser);
     }
 
-    if (!team.doubleAgentUserId && team.members.length > 0) {
-      const randIdx = Math.floor(Math.random() * team.members.length);
-      team.doubleAgentUserId = team.members[randIdx].id;
-    }
-
     socket.join(`team_${currentTeamId}`);
     checkStationAdvance(team);
     emitTeamState(currentTeamId);
     notifyAdmin();
   });
 
-  // הצבעה לרמז קבוצתי (נפתח בנפרד לכל רמז בהצבעת לפחות שליש מחברי הקבוצה, מחיר: סרטון חתולים של דקה)
+  // הצבעה לרמז קבוצתי
   socket.on('vote_hint', ({ stationId }) => {
     if (!currentTeamId || !currentUser) return;
     const team = teams[currentTeamId];
@@ -625,29 +778,18 @@ io.on('connection', (socket) => {
 
     if (!team.hintVotes) team.hintVotes = {};
     if (!team.unlockedHints) team.unlockedHints = {};
-    if (!team.solutionVotes) team.solutionVotes = {};
-    if (!team.unlockedSolutions) team.unlockedSolutions = {};
 
     const sId = parseInt(stationId);
     const st = STATIONS.find(s => s.id === sId);
     const stHints = st ? (Array.isArray(st.hints) ? st.hints : (st.hint ? [st.hint] : [])) : [];
 
     let unlockedCount = 0;
-    if (typeof team.unlockedHints[sId] === 'number') {
-      unlockedCount = team.unlockedHints[sId];
-    } else if (team.unlockedHints[sId]) {
-      unlockedCount = 1;
-    }
+    if (typeof team.unlockedHints[sId] === 'number') unlockedCount = team.unlockedHints[sId];
+    else if (team.unlockedHints[sId]) unlockedCount = 1;
 
-    // אם אין רמזים בכלל או שכבר נפתחו כל הרמזים
-    if (stHints.length === 0 || unlockedCount >= stHints.length) {
-      return;
-    }
+    if (stHints.length === 0 || unlockedCount >= stHints.length) return;
 
-    if (!team.hintVotes[sId]) {
-      team.hintVotes[sId] = [];
-    }
-
+    if (!team.hintVotes[sId]) team.hintVotes[sId] = [];
     if (!team.hintVotes[sId].includes(currentUser.id)) {
       team.hintVotes[sId].push(currentUser.id);
     }
@@ -661,7 +803,6 @@ io.on('connection', (socket) => {
       const nextHintText = stHints[nextHintIndex] || '';
       const chosenCatVideo = getCatVideoForHint(sId, nextHintIndex + 1);
 
-      // רישום עונש רמז פעיל (כדי שאם מרפרשים - זה יתחיל מחדש מהתחלה!)
       team.activeHintPenalty = {
         stationId: sId,
         hintIndex: nextHintIndex + 1,
@@ -671,7 +812,6 @@ io.on('connection', (socket) => {
         videoUrl: chosenCatVideo
       };
 
-      // שיגור צפייה בסרטון חתולים ייחודי של 60 שניות לכל הקבוצה כמחיר על חשיפת הרמז
       io.to(`team_${currentTeamId}`).emit('cat_video_hint_start', {
         stationId: sId,
         hintIndex: nextHintIndex + 1,
@@ -684,7 +824,7 @@ io.on('connection', (socket) => {
       io.to(`team_${currentTeamId}`).emit('hint_votes_updated', {
         stationId: sId,
         count: votesCount,
-        needed: needed,
+        needed,
         hintIndex: unlockedCount + 1,
         totalHints: stHints.length
       });
@@ -694,7 +834,6 @@ io.on('connection', (socket) => {
     notifyAdmin();
   });
 
-  // סיום צפייה בסרטון חתולים של דקה - פתיחת הרמז
   socket.on('cat_video_hint_completed', ({ stationId }) => {
     if (!currentTeamId) return;
     const team = teams[currentTeamId];
@@ -723,7 +862,7 @@ io.on('connection', (socket) => {
     notifyAdmin();
   });
 
-  // הצבעה לחשיפת פתרון מלא (מחייב לפחות חצי מחברי הקבוצה וצפייה בשיר של מני ממטרה - חושף במדויק את התשובה מפאנל המנהלים)
+  // הצבעה לחשיפת פתרון מלא
   socket.on('vote_solution', ({ stationId }) => {
     if (!currentTeamId || !currentUser) return;
     const team = teams[currentTeamId];
@@ -731,8 +870,6 @@ io.on('connection', (socket) => {
 
     if (!team.solutionVotes) team.solutionVotes = {};
     if (!team.unlockedSolutions) team.unlockedSolutions = {};
-    if (!team.hintVotes) team.hintVotes = {};
-    if (!team.unlockedHints) team.unlockedHints = {};
 
     const sId = parseInt(stationId);
     const st = STATIONS.find(s => s.id === sId);
@@ -741,7 +878,6 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // בדיקה שחלף זמן הנעילה שהוגדר לתחנה (0 = פתוח מיד, או לפי הדקות שהמנהל קבע)
     const lockoutMinutes = (st && typeof st.solutionLockoutMinutes === 'number') ? st.solutionLockoutMinutes : 10;
     const LOCKOUT_MS = lockoutMinutes * 60 * 1000;
     const stationStartedAt = team.currentStationStartedAt || Date.now();
@@ -757,10 +893,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    if (!team.solutionVotes[sId]) {
-      team.solutionVotes[sId] = [];
-    }
-
+    if (!team.solutionVotes[sId]) team.solutionVotes[sId] = [];
     if (!team.solutionVotes[sId].includes(currentUser.id)) {
       team.solutionVotes[sId].push(currentUser.id);
     }
@@ -768,18 +901,16 @@ io.on('connection', (socket) => {
     const votesCount = team.solutionVotes[sId].length;
     const totalMembers = Math.max(1, team.members.length);
     const needed = Math.max(1, Math.ceil(totalMembers / 2));
-    const solText = st ? (st.answer || st.solution || '') : '';
+    const solText = st ? (st.answer || '') : '';
 
     if (votesCount >= needed) {
       if (!team.unlockedSolutions[sId]) {
-        // רישום עונש פתרון פעיל (כדי שאם מרפרשים - זה יתחיל מחדש מהתחלה!)
         team.activeSolutionPenalty = {
           stationId: sId,
           solution: solText,
           durationSeconds: 60
         };
 
-        // שיגור צפייה בשיר של מני ממטרה (60 שניות) לכל הקבוצה כמחיר על חשיפת הפתרון
         io.to(`team_${currentTeamId}`).emit('meni_mamtara_solution_start', {
           stationId: sId,
           solution: solText,
@@ -795,7 +926,7 @@ io.on('connection', (socket) => {
       io.to(`team_${currentTeamId}`).emit('solution_votes_updated', {
         stationId: sId,
         count: votesCount,
-        needed: needed
+        needed
       });
     }
 
@@ -803,7 +934,6 @@ io.on('connection', (socket) => {
     notifyAdmin();
   });
 
-  // סיום צפייה בשיר של מני ממטרה של דקה - פתיחת הפתרון המלא
   socket.on('meni_mamtara_solution_completed', ({ stationId }) => {
     if (!currentTeamId) return;
     const team = teams[currentTeamId];
@@ -812,7 +942,7 @@ io.on('connection', (socket) => {
     if (!team.unlockedSolutions) team.unlockedSolutions = {};
     const sId = parseInt(stationId);
     const st = STATIONS.find(s => s.id === sId);
-    const solText = st ? (st.answer || st.solution || '') : '';
+    const solText = st ? (st.answer || '') : '';
     team.unlockedSolutions[sId] = true;
     io.to(`team_${currentTeamId}`).emit('solution_unlocked', {
       stationId: sId,
@@ -822,38 +952,45 @@ io.on('connection', (socket) => {
     notifyAdmin();
   });
 
-  // שליחת תשובה לתחנה
+  // שליחת תשובה לתחנה - אימות קפדני בצד השרת רק מול הפתרון שבפאנל המנהלים!
   socket.on('submit_answer', ({ teamId, userId, stationId, answerData }) => {
     const tId = String(teamId);
     const team = teams[tId];
-    if (!team) return;
+    if (!team || team.isGameCompleted || team.stationOrder.length === 0) return;
 
     const currentStationIndex = team.stationOrder[team.currentStepIndex];
     const currentStation = STATIONS[currentStationIndex];
+    if (!currentStation) return;
 
     if (currentStation.id !== parseInt(stationId)) {
       socket.emit('answer_feedback', { success: false, message: 'התחנה אינה התחנה הנוכחית של הקבוצה!' });
       return;
     }
 
+    const submittedCode = (answerData && typeof answerData === 'object')
+      ? (answerData.code !== undefined ? answerData.code : '')
+      : answerData;
+
+    if (!isAnswerStrictlyCorrect(currentStation, submittedCode)) {
+      socket.emit('answer_feedback', { success: false, message: 'תשובה שגויה! רק התשובה המדויקת שהוגדרה תתקבל. נסו שוב.' });
+      return;
+    }
+
+    socket.emit('answer_feedback', { success: true, message: 'תשובה נכונה! 🎉' });
+
     if (!team.stationAnswers[currentStation.id]) {
       team.stationAnswers[currentStation.id] = {};
     }
     team.stationAnswers[currentStation.id][userId] = {
       answeredAt: Date.now(),
-      answerData
+      answerData: { code: String(submittedCode).trim() }
     };
 
     const activeAnsweredUsers = Object.keys(team.stationAnswers[currentStation.id]).filter(uId => team.members.some(m => m.id === uId));
     const answeredCount = activeAnsweredUsers.length;
-    const isBlocking = (currentStation.id === 5 || currentStation.isBlockingStation || currentStation.type === 'blocking_station');
-    const requiredCount = isBlocking ? Math.max(1, Math.ceil(team.members.length / 2)) : getRequiredAnswersCount(team);
+    const requiredCount = getRequiredAnswersCount(team);
 
-    // בדיקה האם מספיק חברי קבוצה מחוברים ענו
     if (answeredCount >= requiredCount && requiredCount > 0) {
-      if (isBlocking && !team.sabotageTriggered) {
-        triggerBlockingSabotage(team);
-      }
       advanceTeamToNextStation(team, currentStation);
     }
 
@@ -861,96 +998,10 @@ io.on('connection', (socket) => {
     notifyAdmin();
   });
 
-  // אישור מעבר לתחנה הבאה (בתחנת חסימה: כשחצי מהקבוצה מאשרים לעבור, נשלח ריקרול לקבוצה שנבחרה ברוב קולות ועוברים תחנה)
-  socket.on('approve_advance', ({ teamId, userId, stationId }) => {
-    const tId = String(teamId);
-    const team = teams[tId];
-    if (!team) return;
-
-    const currentStationIndex = team.stationOrder[team.currentStepIndex];
-    const currentStation = STATIONS[currentStationIndex];
-    if (currentStation.id !== parseInt(stationId)) return;
-
-    if (!team.stationAnswers[currentStation.id]) {
-      team.stationAnswers[currentStation.id] = {};
-    }
-    team.stationAnswers[currentStation.id][userId] = {
-      answeredAt: Date.now(),
-      approvedAdvance: true
-    };
-
-    const answeredCount = Object.keys(team.stationAnswers[currentStation.id]).length;
-    const totalMembers = Math.max(1, team.members.length);
-    const halfRequired = Math.max(1, Math.ceil(totalMembers / 2));
-
-    // לאחר שלפחות חצי מהאנשים אישרו שאפשר לעבור לתחנה הבאה
-    if (answeredCount >= halfRequired) {
-      if (!team.sabotageTriggered) {
-        triggerBlockingSabotage(team);
-      }
-      advanceTeamToNextStation(team, currentStation);
-    }
-
-    emitTeamState(tId);
-    notifyAdmin();
-  });
-
-  // שיגור ריקרול מלכודת צבעים תחנה 7
-  socket.on('trigger_station7_trap', ({ teamId }) => {
-    socket.emit('sabotage_alert', {
-      type: 'station8_trap',
-      durationSeconds: 15
-    });
-  });
-
-  // הצבעה לקבוצה יריבה בתחנת חסימה (כל אחד יכול להצביע לקבוצה אחרת)
-  socket.on('vote_sabotage', ({ teamId, userId, targetTeamId }) => {
-    const tId = String(teamId);
-    const targetId = String(targetTeamId);
-    const team = teams[tId];
-    if (!team) return;
-    if (tId === targetId) return; // לא ניתן לחסום את עצמך
-
-    if (!team.sabotageVotes) team.sabotageVotes = {};
-    team.sabotageVotes[userId] = targetId;
-
-    // ספירת קולות
-    const voteCounts = {};
-    Object.values(team.sabotageVotes).forEach(tid => {
-      voteCounts[tid] = (voteCounts[tid] || 0) + 1;
-    });
-
-    let leadingTarget = null;
-    let maxVotes = -1;
-    for (const [tid, cnt] of Object.entries(voteCounts)) {
-      if (cnt > maxVotes) {
-        maxVotes = cnt;
-        leadingTarget = tid;
-      }
-    }
-
-    const totalMembers = Math.max(1, team.members.length);
-    const halfRequired = Math.max(1, Math.ceil(totalMembers / 2));
-
-    io.to(`team_${tId}`).emit('sabotage_votes_updated', {
-      votes: team.sabotageVotes,
-      voteCounts,
-      leadingTarget,
-      maxVotes,
-      halfRequired,
-      sabotageTriggered: team.sabotageTriggered || false,
-      sabotageTarget: team.sabotageTarget || null
-    });
-
-    emitTeamState(tId);
-    notifyAdmin();
-  });
-
-  socket.on('leave_team', ({ teamId, userId }) => {
+  socket.on('leave_team', ({ userId }) => {
     removeSocketFromAllTeams(socket.id, userId || (currentUser ? currentUser.id : null));
   });
 
-  // התנתקות
   socket.on('disconnect', () => {
     removeSocketFromAllTeams(socket.id, currentUser ? currentUser.id : null);
   });
@@ -963,58 +1014,22 @@ io.on('connection', (socket) => {
         teams,
         stations: STATIONS,
         ingredients: INGREDIENTS,
-        systemConfig
+        gameSettings,
+        systemConfig,
+        lanUrl: `http://${getLocalLanIp()}:${PORT}`
       });
     } else {
       socket.emit('admin_auth_failed', { message: 'קוד מנהל שגוי!' });
     }
   });
 
-  socket.on('admin_update_station', ({ code, stationId, newId, name, location, question, answer, hint, hints }) => {
-    if (code !== ADMIN_CODE) return;
-    const updated = applyStationUpdate({ stationId, newId, name, location, question, answer, hint, hints });
-    if (updated) {
-      io.emit('stations_config_updated', STATIONS);
-      notifyAdmin();
-      for (const tId of Object.keys(teams)) {
-        emitTeamState(tId);
-      }
-    }
-  });
-
-  socket.on('admin_add_station', ({ code, id, name, location, question, answer, hint, hints }) => {
-    if (code !== ADMIN_CODE) return;
-    const newStation = addStation({ id, name, location, question, answer, hint, hints });
-    io.emit('stations_config_updated', STATIONS);
-    notifyAdmin();
-    for (const tId of Object.keys(teams)) {
-      emitTeamState(tId);
-    }
-  });
-
-  socket.on('admin_delete_station', ({ code, stationId }) => {
-    if (code !== ADMIN_CODE) return;
-    const ok = deleteStation(stationId);
-    if (ok) {
-      io.emit('stations_config_updated', STATIONS);
-      notifyAdmin();
-      for (const tId of Object.keys(teams)) {
-        emitTeamState(tId);
-      }
-    }
-  });
-
   socket.on('admin_force_advance', ({ teamId }) => {
     const team = teams[String(teamId)];
-    if (team && team.currentStepIndex < team.stationOrder.length - 1) {
-      const currentStationIndex = team.stationOrder[team.currentStepIndex];
-      const curSt = STATIONS[currentStationIndex];
-      if (!team.completedStations.includes(curSt.id)) {
-        team.completedStations.push(curSt.id);
-      }
-      checkAndUnlockIngredients(team);
-      team.currentStepIndex++;
-    team.currentStationStartedAt = Date.now();
+    if (!team || team.stationOrder.length === 0) return;
+    const currentStationIndex = team.stationOrder[team.currentStepIndex];
+    const curSt = STATIONS[currentStationIndex];
+    if (curSt) {
+      advanceTeamToNextStation(team, curSt);
       emitTeamState(teamId);
       notifyAdmin();
     }
@@ -1041,13 +1056,17 @@ io.on('connection', (socket) => {
       teams[tId].unlockedSolutions = {};
       teams[tId].activeHintPenalty = null;
       teams[tId].activeSolutionPenalty = null;
-      teams[tId].sabotageVotes = {};
       teams[tId].sabotagedUntil = null;
-      teams[tId].lockoutUntil = null;
       teams[tId].isGameCompleted = false;
+      teams[tId].finishRank = null;
+      teams[tId].finishedAt = null;
       teams[tId].currentStationStartedAt = Date.now();
-      teams[tId].stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, teams[tId].startStationId || 1);
+      teams[tId].stationOrder = generateStationOrderForTeam(parseInt(tId) || 1, teams[tId].startStationId);
+      recalculateFinishRanks();
       emitTeamState(tId);
+      for (const other of Object.values(teams)) {
+        if (other.id !== tId && other.isGameCompleted) emitTeamState(other.id);
+      }
       notifyAdmin();
     }
   });
@@ -1091,15 +1110,44 @@ function emitTeamState(teamId) {
   const team = teams[String(teamId)];
   if (!team) return;
 
+  if (STATIONS.length === 0 || team.stationOrder.length === 0) {
+    io.to(`team_${teamId}`).emit('team_state_sync', {
+      teamId: team.id,
+      teamName: team.name,
+      noStationsYet: true,
+      currentStepIndex: 0,
+      totalSteps: 0,
+      currentStationId: null,
+      currentStation: null,
+      completedStations: [],
+      stationsRemaining: 0,
+      membersCount: team.members.length,
+      membersList: team.members.map(m => m.name),
+      answeredCount: 0,
+      requiredCount: 1,
+      answeredUsers: [],
+      ingredients: INGREDIENTS,
+      unlockedIngredients: [],
+      gameSettings,
+      numTeams: systemConfig.numTeams,
+      isGameCompleted: false
+    });
+    return;
+  }
+
+  if (team.currentStepIndex >= team.stationOrder.length) {
+    team.currentStepIndex = team.stationOrder.length - 1;
+  }
+
   const currentStationIndex = team.stationOrder[team.currentStepIndex];
   const currentStation = STATIONS[currentStationIndex];
   if (!currentStation) return;
+
   const answersForCurStation = team.stationAnswers[currentStation.id] || {};
   const activeAnsweredUsers = Object.keys(answersForCurStation).filter(uId => team.members.some(m => m.id === uId));
   const answeredCount = activeAnsweredUsers.length;
-  const isBlocking = (currentStation.id === 5 || currentStation.isBlockingStation || currentStation.type === 'blocking_station');
-  const requiredCount = isBlocking ? Math.max(1, Math.ceil(team.members.length / 2)) : getRequiredAnswersCount(team);
-  const stationsRemaining = team.stationOrder.length - team.completedStations.length;
+  const requiredCount = getRequiredAnswersCount(team);
+  const stationsRemaining = Math.max(0, team.stationOrder.length - team.completedStations.length);
 
   const totalMembers = Math.max(1, team.members.length);
   const hintVotesNeeded = Math.max(1, Math.ceil(totalMembers / 3));
@@ -1124,7 +1172,7 @@ function emitTeamState(teamId) {
   const solutionVotesNeeded = Math.max(1, Math.ceil(totalMembers / 2));
   const solVotesList = (team.solutionVotes && team.solutionVotes[currentStation.id]) || [];
   const solutionUnlocked = !!(team.unlockedSolutions && team.unlockedSolutions[currentStation.id]);
-  const solutionText = currentStation.answer || currentStation.solution || '';
+  const solutionText = solutionUnlocked ? (currentStation.answer || '') : '';
 
   const stationStartedAt = team.currentStationStartedAt || Date.now();
   const elapsedMs = Date.now() - stationStartedAt;
@@ -1133,14 +1181,28 @@ function emitTeamState(teamId) {
   const solutionLockoutSeconds = Math.max(0, Math.ceil((LOCKOUT_MS - elapsedMs) / 1000));
   const canRevealSolution = (lockoutMinutes === 0) || (elapsedMs >= LOCKOUT_MS);
 
+  // לא חושפים את התשובה הסודית לשחקנים לפני שנפתחה!
+  const publicStation = {
+    id: currentStation.id,
+    name: currentStation.name,
+    location: currentStation.location || '',
+    question: currentStation.question || '',
+    image: currentStation.image || '',
+    isFinal: !!currentStation.isFinal,
+    allowSolutionReveal: currentStation.allowSolutionReveal !== false,
+    solutionLockoutMinutes: lockoutMinutes,
+    hintsCount: stHints.length
+  };
+
   io.to(`team_${teamId}`).emit('team_state_sync', {
     teamId: team.id,
     teamName: team.name,
+    noStationsYet: false,
     currentStepIndex: team.currentStepIndex,
     totalSteps: team.stationOrder.length,
     currentStationIndex,
     currentStationId: currentStation.id,
-    currentStation,
+    currentStation: publicStation,
     completedStations: team.completedStations,
     stationsRemaining,
     membersCount: team.members.length,
@@ -1148,14 +1210,9 @@ function emitTeamState(teamId) {
     answeredCount,
     requiredCount,
     answeredUsers: activeAnsweredUsers,
+    ingredients: INGREDIENTS,
     unlockedIngredients: team.unlockedIngredients,
-    doubleAgentUserId: team.doubleAgentUserId,
-    sabotageVotes: team.sabotageVotes || {},
-    sabotageTriggered: team.sabotageTriggered || false,
-    sabotageTarget: team.sabotageTarget || null,
-    sabotageHalfRequired: Math.max(1, Math.ceil(team.members.length / 2)),
-    sabotagedUntil: team.sabotagedUntil,
-    isBlockingStation: (currentStation.id === 5 || currentStation.isBlockingStation || currentStation.type === 'blocking_station'),
+    gameSettings,
     strictMode: systemConfig.strictMode,
     hints: stHints,
     unlockedHintsCount,
@@ -1163,7 +1220,7 @@ function emitTeamState(teamId) {
     hintVotesCount: votesList.length,
     hintVotesNeeded,
     hintUnlocked: unlockedHintsCount > 0,
-    hintText: unlockedHintsList[unlockedHintsList.length - 1] || (stHints[0] || ''),
+    hintText: unlockedHintsList[unlockedHintsList.length - 1] || '',
     hintsUsedCount,
     solutionUnlocked,
     solutionVotesCount: solVotesList.length,
@@ -1177,7 +1234,10 @@ function emitTeamState(teamId) {
     activeHintPenalty: team.activeHintPenalty || null,
     activeSolutionPenalty: team.activeSolutionPenalty || null,
     numTeams: systemConfig.numTeams,
-    isGameCompleted: team.isGameCompleted
+    isGameCompleted: team.isGameCompleted,
+    finishRank: team.finishRank || null,
+    finishedAt: team.finishedAt || null,
+    leaderboard: getFinishedLeaderboard()
   });
 }
 
@@ -1185,102 +1245,195 @@ function notifyAdmin() {
   io.to('admin_room').emit('admin_state_update', {
     teams,
     stations: STATIONS,
-    systemConfig
+    ingredients: INGREDIENTS,
+    gameSettings,
+    systemConfig,
+    lanUrl: `http://${getLocalLanIp()}:${PORT}`
   });
 }
 
-// REST API
+function broadcastAllTeams() {
+  for (const tId of Object.keys(teams)) {
+    emitTeamState(tId);
+  }
+}
+
+// --- REST API ---
 app.get('/api/status', (req, res) => {
   res.json({
     status: 'online',
     teamsCount: Object.keys(teams).length,
-    totalStations: STATIONS.length
+    totalStations: STATIONS.length,
+    totalIngredients: INGREDIENTS.length
   });
 });
 
-app.get('/api/admin/stations', (req, res) => {
-  const code = req.query.code || req.headers['x-admin-code'];
+app.get('/api/public/bootstrap', (req, res) => {
+  res.json({
+    numTeams: systemConfig.numTeams,
+    gameSettings,
+    totalStations: STATIONS.length,
+    totalIngredients: INGREDIENTS.length
+  });
+});
+
+// העלאת תמונות (לתחנות ולמצרכים)
+app.post('/api/admin/upload-image', (req, res) => {
+  const { code, dataUrl, category } = req.body || {};
   if (code !== ADMIN_CODE) {
     return res.status(403).json({ error: 'Unauthorized' });
   }
+  if (!dataUrl || typeof dataUrl !== 'string') {
+    return res.status(400).json({ error: 'חסרים נתוני תמונה' });
+  }
+
+  const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|gif|webp);base64,(.+)$/i);
+  if (!match) {
+    return res.status(400).json({ error: 'פורמט תמונה לא נתמך (נתמך: PNG, JPG, GIF, WEBP)' });
+  }
+
+  const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+  const safeCategory = category === 'ingredients' ? 'ingredients' : 'stations';
+  const dirPath = path.join(UPLOADS_DIR, safeCategory);
+  if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
+
+  const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+  const fullPath = path.join(dirPath, fileName);
+
+  try {
+    const buffer = Buffer.from(match[2], 'base64');
+    fs.writeFileSync(fullPath, buffer);
+    return res.json({ success: true, imageUrl: `/uploads/${safeCategory}/${fileName}` });
+  } catch (err) {
+    console.error('Image upload error:', err);
+    return res.status(500).json({ error: 'שגיאה בשמירת התמונה בשרת' });
+  }
+});
+
+// תחנות API
+app.get('/api/admin/stations', (req, res) => {
+  const code = req.query.code || req.headers['x-admin-code'];
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
   res.json({ stations: STATIONS });
 });
 
 app.post('/api/admin/update-station', (req, res) => {
-  const { code, stationId, newId, name, location, question, answer, hint, hints, allowSolutionReveal, solutionLockoutMinutes } = req.body;
-  if (code !== ADMIN_CODE) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-  const updated = applyStationUpdate({ stationId, newId, name, location, question, answer, hint, hints, allowSolutionReveal, solutionLockoutMinutes });
-  if (!updated) {
-    return res.status(404).json({ error: 'Station not found' });
-  }
+  const { code, stationId, newId, name, location, question, answer, image, hint, hints, allowSolutionReveal, solutionLockoutMinutes, isFinal } = req.body;
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
 
-  io.emit('stations_config_updated', STATIONS);
+  const updated = applyStationUpdate({ stationId, newId, name, location, question, answer, image, hint, hints, allowSolutionReveal, solutionLockoutMinutes, isFinal });
+  if (!updated) return res.status(404).json({ error: 'Station not found' });
+
   notifyAdmin();
-  for (const tId of Object.keys(teams)) {
-    emitTeamState(tId);
-  }
-
+  broadcastAllTeams();
   res.json({ success: true, station: updated });
 });
 
 app.post('/api/admin/add-station', (req, res) => {
-  const { code, id, name, location, question, answer, hint, hints, allowSolutionReveal, solutionLockoutMinutes } = req.body;
-  if (code !== ADMIN_CODE) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-  const newStation = addStation({ id, name, location, question, answer, hint, hints, allowSolutionReveal, solutionLockoutMinutes });
+  const { code, id, name, location, question, answer, image, hint, hints, allowSolutionReveal, solutionLockoutMinutes, isFinal } = req.body;
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
 
-  io.emit('stations_config_updated', STATIONS);
+  const newStation = addStation({ id, name, location, question, answer, image, hint, hints, allowSolutionReveal, solutionLockoutMinutes, isFinal });
   notifyAdmin();
-  for (const tId of Object.keys(teams)) {
-    emitTeamState(tId);
-  }
-
+  broadcastAllTeams();
   res.json({ success: true, station: newStation, totalStations: STATIONS.length });
 });
 
 app.post('/api/admin/delete-station', (req, res) => {
   const { code, stationId } = req.body;
-  if (code !== ADMIN_CODE) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
+
   const ok = deleteStation(stationId);
-  if (!ok) {
-    return res.status(400).json({ error: 'Cannot delete station or station is final station' });
-  }
+  if (!ok) return res.status(400).json({ error: 'Station not found' });
 
-  io.emit('stations_config_updated', STATIONS);
   notifyAdmin();
-  for (const tId of Object.keys(teams)) {
-    emitTeamState(tId);
-  }
-
+  broadcastAllTeams();
   res.json({ success: true, totalStations: STATIONS.length });
 });
 
+app.post('/api/admin/clear-stations', (req, res) => {
+  const { code } = req.body;
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
+
+  clearAllStations();
+  notifyAdmin();
+  broadcastAllTeams();
+  res.json({ success: true, totalStations: 0 });
+});
+
+// מצרכים API
+app.get('/api/admin/ingredients', (req, res) => {
+  const code = req.query.code || req.headers['x-admin-code'];
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
+  res.json({ ingredients: INGREDIENTS });
+});
+
+app.post('/api/admin/add-ingredient', (req, res) => {
+  const { code, name, desc, icon, image, unlockAfterStations } = req.body;
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
+
+  const created = addIngredient({ name, desc, icon, image, unlockAfterStations });
+  notifyAdmin();
+  res.json({ success: true, ingredient: created, ingredients: INGREDIENTS });
+});
+
+app.post('/api/admin/update-ingredient', (req, res) => {
+  const { code, ingredientId, name, desc, icon, image, unlockAfterStations } = req.body;
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
+
+  const updated = updateIngredient({ ingredientId, name, desc, icon, image, unlockAfterStations });
+  if (!updated) return res.status(404).json({ error: 'Ingredient not found' });
+
+  notifyAdmin();
+  res.json({ success: true, ingredient: updated, ingredients: INGREDIENTS });
+});
+
+app.post('/api/admin/delete-ingredient', (req, res) => {
+  const { code, ingredientId } = req.body;
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
+
+  const ok = deleteIngredient(ingredientId);
+  if (!ok) return res.status(404).json({ error: 'Ingredient not found' });
+
+  notifyAdmin();
+  res.json({ success: true, ingredients: INGREDIENTS });
+});
+
+// הגדרות משחק כלליות API
+app.post('/api/admin/update-settings', (req, res) => {
+  const { code, gameTitle, ingredientsBarTitle, victoryTitle, victorySubtitle, victoryTaskTitle, victoryTaskText } = req.body;
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
+
+  if (gameTitle !== undefined) gameSettings.gameTitle = String(gameTitle).trim() || 'המירוץ למיליון';
+  if (ingredientsBarTitle !== undefined) gameSettings.ingredientsBarTitle = String(ingredientsBarTitle).trim();
+  if (victoryTitle !== undefined) gameSettings.victoryTitle = String(victoryTitle).trim();
+  if (victorySubtitle !== undefined) gameSettings.victorySubtitle = String(victorySubtitle).trim();
+  if (victoryTaskTitle !== undefined) gameSettings.victoryTaskTitle = String(victoryTaskTitle).trim();
+  if (victoryTaskText !== undefined) gameSettings.victoryTaskText = String(victoryTaskText).trim();
+
+  saveGameSettings();
+  io.emit('game_settings_updated', gameSettings);
+  notifyAdmin();
+  broadcastAllTeams();
+  res.json({ success: true, gameSettings });
+});
+
+// תחנות התחלה לקבוצות API
 app.post('/api/admin/set-team-start-station', (req, res) => {
   const { code, teamId, startStationId } = req.body;
-  if (code !== ADMIN_CODE) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
   const result = setTeamStartStation(teamId, startStationId);
-  if (result.error) {
-    return res.status(400).json(result);
-  }
+  if (result.error) return res.status(400).json(result);
   res.json(result);
 });
 
 app.post('/api/admin/scatter-start-stations', (req, res) => {
   const { code } = req.body;
-  if (code !== ADMIN_CODE) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
+  if (code !== ADMIN_CODE) return res.status(403).json({ error: 'Unauthorized' });
   scatterStartStations();
   res.json({ success: true, teams });
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Amazing Race server running on http://localhost:${PORT}`);
+  console.log(`🚀 Amazing Race server running on http://localhost:${PORT} (LAN: http://${getLocalLanIp()}:${PORT})`);
 });
