@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>פאנל מנהל הפעילות – המירוץ למיליון</title>
+  <title>פאנל מנהל הפעילות – בונה המשחק</title>
   <link rel="stylesheet" href="/css/style.css">
   <style>
     .admin-body {
       background-color: #0b0f19;
       color: #f3f4f6;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      padding: 16px;
+      padding: 16px 16px 64px 16px;
       margin: 0;
     }
     .admin-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
       gap: 16px;
       margin-top: 16px;
     }
@@ -25,7 +25,7 @@
       border-radius: var(--radius-lg);
       padding: 16px;
       display: flex;
-      flex-col: column;
+      flex-direction: column;
       gap: 10px;
       transition: all 0.2s;
     }
@@ -41,7 +41,7 @@
       font-weight: 700;
     }
     .btn-small {
-      padding: 6px 12px;
+      padding: 7px 13px;
       font-size: 0.85rem;
       border-radius: 8px;
       font-weight: 700;
@@ -77,7 +77,7 @@
       border-radius: 4px;
       font-family: monospace;
     }
-    .station-editor-card {
+    .station-editor-card, .ingredient-editor-card {
       background: #131d31;
       border: 1px solid #1e293b;
       border-radius: 12px;
@@ -85,12 +85,12 @@
       margin-bottom: 14px;
       transition: border 0.2s;
     }
-    .station-editor-card:hover {
+    .station-editor-card:hover, .ingredient-editor-card:hover {
       border-color: #38bdf8;
     }
     .form-label {
       display: block;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 700;
       color: #94a3b8;
       margin-bottom: 4px;
@@ -125,11 +125,28 @@
       background: #f59e0b;
       color: #0f172a;
     }
+    .img-upload-box {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px dashed #475569;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .img-thumb-preview {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 2px solid #38bdf8;
+      background: #020617;
+    }
 
-    /* התאמות מיוחדות למנהל בסמארטפונים */
     @media (max-width: 640px) {
       .admin-body {
-        padding: 10px;
+        padding: 10px 10px 72px 10px;
       }
       .admin-grid {
         grid-template-columns: 1fr;
@@ -144,7 +161,7 @@
       .form-input, .form-textarea {
         font-size: 16px !important;
       }
-      .station-editor-card {
+      .station-editor-card, .ingredient-editor-card {
         padding: 12px;
       }
       .cheat-sheet-table {
@@ -165,12 +182,12 @@
   </div>
 
   <!-- לוח בקרה מלא למנהל -->
-  <div id="dashboardSection" style="display: none; max-width: 1200px; margin: 0 auto;">
+  <div id="dashboardSection" style="display: none; max-width: 1240px; margin: 0 auto;">
     
     <header style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid #374151; padding-bottom: 16px; margin-bottom: 20px;">
       <div>
-        <h1 style="color: #fbbf24; font-size: 1.8rem; font-weight: 900; margin: 0 0 4px 0;">👑 לוח בקרת מנהל – המירוץ למיליון</h1>
-        <p style="color: #9ca3af; font-size: 0.95rem; margin: 0;">שליטה בזמן אמת, עריכת תוכן התחנות, ניהול רמזים ומעקב קבוצות</p>
+        <h1 style="color: #fbbf24; font-size: 1.8rem; font-weight: 900; margin: 0 0 4px 0;">👑 לוח בקרת מנהל – <span id="adminHeaderGameTitle">המירוץ למיליון</span></h1>
+        <p style="color: #9ca3af; font-size: 0.95rem; margin: 0;">בניית המשחק המלא מדף המנהלים: תחנות, תמונות, מצרכים בין תחנות, רמזים ומעקב קבוצות בזמן אמת</p>
       </div>
       <div style="display: flex; gap: 10px; align-items: center;">
         <a href="/" target="_blank" class="btn-small" style="background: #2563eb; padding: 8px 14px; text-decoration: none; font-weight:700;">פתח מסך שחקן 🏃‍♂️</a>
@@ -181,11 +198,12 @@
     <!-- טאבים ראשיים -->
     <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
       <button class="tab-btn active" id="tabBtnTeams">📊 מצב הקבוצות בלייב</button>
-      <button class="tab-btn" id="tabBtnEditor">✏️ עריכת תחנות, מיקומים, שאלות ורמזים</button>
-      <button class="tab-btn" id="tabBtnCheat">📋 מאגר תשובות וצפנים (Cheat Sheet)</button>
+      <button class="tab-btn" id="tabBtnEditor">✏️ בניית ועריכת תחנות</button>
+      <button class="tab-btn" id="tabBtnIngredients">🎁 מצרכים בין תחנות והגדרות משחק</button>
+      <button class="tab-btn" id="tabBtnCheat">📋 מאגר תשובות (Cheat Sheet)</button>
     </div>
 
-    <!-- אזור טאב 1: מצב הקבוצות בלייב -->
+    <!-- טאב 1: מצב הקבוצות בלייב -->
     <div id="tabContentTeams">
       <div style="background: #111827; border: 1px solid #1f2937; border-radius: var(--radius-md); padding: 14px 18px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -207,35 +225,33 @@
           </div>
         </div>
         <div style="color: #94a3b8; font-size: 0.9rem;">
-          קישור למכשירים ניידים: <strong style="color: #38bdf8;">http://172.20.10.2:3000</strong>
+          קישור למכשירים ניידים: <strong style="color: #38bdf8;" id="lanUrlText">טוען...</strong>
         </div>
       </div>
 
-      <!-- מדד רמזים מרוכז לכל 8 הקבוצות -->
+      <!-- מדד רמזים מרוכז -->
       <div style="background: #111827; border: 1px solid #374151; border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
           <h3 style="color: #fbbf24; font-size: 1.15rem; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 8px;">
             <span>💡</span>
             <span>מדד רמזים שנלקחו לכל קבוצה (חי בזמן אמת)</span>
           </h3>
-          <span style="font-size: 0.85rem; color: #94a3b8;">נחשף לקבוצה כאשר 3 שחקנים הצביעו לפתיחה</span>
+          <span style="font-size: 0.85rem; color: #94a3b8;">נחשף לקבוצה בהצבעת שליש מחברי הקבוצה + סרטון חתולים</span>
         </div>
-        <div id="hintsSummaryRow" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 10px;">
-          <!-- יוכנס דינמית על ידי renderTeams -->
-        </div>
+        <div id="hintsSummaryRow" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 10px;"></div>
       </div>
 
       <div class="admin-grid" id="teamsAdminGrid"></div>
     </div>
 
-    <!-- אזור טאב 2: עריכת תחנות, מיקומים, שאלות ורמזים -->
+    <!-- טאב 2: בניית ועריכת תחנות -->
     <div id="tabContentEditor" style="display: none;">
       <div style="background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 20px; margin-bottom: 20px;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
           <div>
-            <h2 style="color: #fbbf24; font-size: 1.4rem; font-weight: 900; margin: 0 0 4px 0;">✏️ עריכת והוספת תחנות בזמן אמת</h2>
+            <h2 style="color: #fbbf24; font-size: 1.4rem; font-weight: 900; margin: 0 0 4px 0;">✏️ בניית ועריכת תחנות בזמן אמת</h2>
             <p style="color: #94a3b8; font-size: 0.9rem; margin: 0;">
-              עדכנו שמות, מספרים, מיקומים, שאלות, תשובות נכונות ורמזים, או הוסיפו תחנה חדשה למסלול.
+              כל התחנות במשחק נשלטות מכאן בלבד! ניתן להוסיף, למחוק, להעלות תמונה, להגדיר מיקום, ולקבוע בדיוק את התשובה היחידה שתתקבל.
             </p>
           </div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -245,10 +261,13 @@
             <button id="btnSaveAllStations" class="btn-small" style="background: #10b981; padding: 10px 18px; font-size: 0.95rem; font-weight: bold;">
               💾 שמור את כל התחנות
             </button>
+            <button id="btnClearAllStations" class="btn-small" style="background: #991b1b; padding: 10px 16px; font-size: 0.9rem; font-weight: bold;">
+              🗑️ מחק הכל (התחל מאפס)
+            </button>
           </div>
         </div>
 
-        <!-- פאנל טופס יצירת תחנה חדשה -->
+        <!-- פאנל יצירת תחנה חדשה -->
         <div id="addStationPanel" style="display: none; background: #0f172a; border: 2px dashed #38bdf8; border-radius: 14px; padding: 20px; margin-bottom: 24px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
             <h3 style="color: #38bdf8; font-size: 1.25rem; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 8px;">
@@ -271,27 +290,47 @@
             </div>
 
             <div>
-              <label class="form-label">📍 1. מיקום התחנה בשטח:</label>
-              <input type="text" id="newStationLocation" class="form-input" placeholder="לדוגמה: ליד מגדל המים...">
+              <label class="form-label">📍 1. מיקום התחנה בשטח (יוצג מעל התחנה!):</label>
+              <input type="text" id="newStationLocation" class="form-input" placeholder="לדוגמה: ליד מגדל המים (אופציונלי)...">
 
-              <label class="form-label">🔑 2. תשובה נכונה / קוד סודי לפתיחה:</label>
-              <input type="text" id="newStationAnswer" class="form-input" placeholder="קוד סודי שהשחקנים צריכים להזין...">
+              <label class="form-label">🔑 2. התשובה המדויקת (רק היא תתקבל!):</label>
+              <input type="text" id="newStationAnswer" class="form-input" placeholder="התשובה המדויקת (אפשר להפריד חלופות ב-|)">
             </div>
 
             <div>
               <label class="form-label">❓ 3. שאלת התחנה / הוראות לשחקנים:</label>
-              <textarea id="newStationQuestion" class="form-textarea" rows="2" placeholder="טקסט החידה או ההוראה..."></textarea>
+              <textarea id="newStationQuestion" class="form-textarea" rows="4" placeholder="טקסט החידה או ההוראה..."></textarea>
             </div>
 
-            <div style="grid-column: 1 / -1; background: rgba(30, 41, 59, 0.5); border: 1px solid #3b82f6; border-radius: 10px; padding: 12px 14px;">
+            <!-- העלאת תמונה לתחנה חדשה -->
+            <div style="grid-column: 1 / -1;">
+              <label class="form-label" style="color: #38bdf8; font-weight: 800;">🖼️ תמונה לתחנה (אופציונלי – תוצג לשחקנים בגדול):</label>
+              <div class="img-upload-box">
+                <img id="newStationImagePreview" class="img-thumb-preview" style="display: none;" alt="תצוגה מקדימה">
+                <input type="hidden" id="newStationImageUrl" value="">
+                <div style="flex: 1; min-width: 200px;">
+                  <input type="file" id="newStationImageFile" accept="image/*" style="color: #cbd5e1; font-size: 0.85rem;">
+                  <div id="newStationImageStatus" style="font-size: 0.78rem; color: #94a3b8; margin-top: 4px;">בחרי תמונה מהמחשב או מהטלפון (PNG/JPG/WEBP)</div>
+                </div>
+                <button type="button" id="btnRemoveNewStationImage" class="btn-small" style="background: #dc2626; display: none;">🗑️ הסר תמונה</button>
+              </div>
+            </div>
+
+            <!-- הגדרת תחנת סיום + חשיפת פתרון -->
+            <div style="grid-column: 1 / -1; background: rgba(30, 41, 59, 0.5); border: 1px solid #3b82f6; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
+              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;">
+                <input type="checkbox" id="newStationIsFinal" style="width: 20px; height: 20px; accent-color: #eab308; cursor: pointer;">
+                <span style="color: #fde047; font-weight: 800; font-size: 0.95rem;">🏆 סמן כתחנת הסיום של המשחק (תישאר תמיד אחרונה אצל כל הקבוצות)</span>
+              </label>
+
               <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;">
                 <input type="checkbox" id="newStationAllowSolution" checked style="width: 20px; height: 20px; accent-color: #f59e0b; cursor: pointer;">
                 <span style="color: #fbbf24; font-weight: 800; font-size: 0.95rem;">אפשר לשחקנים לפתוח פתרון מלא בתחנה זו (מחיר: שיר מני ממטרה) 🚿</span>
               </label>
-              <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); flex-wrap: wrap;">
                 <label style="color: #93c5fd; font-weight: 700; font-size: 0.85rem;">⏳ תוך כמה זמן הפתרון ייפתח? (זמן נעילה בדקות):</label>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <input type="number" id="newStationSolutionLockout" min="0" max="180" value="10" class="form-input" style="width: 75px; padding: 4px 8px; font-weight: bold; text-align: center; font-size: 0.95rem; background: #0f172a; border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px;">
+                  <input type="number" id="newStationSolutionLockout" min="0" max="180" value="10" class="form-input" style="width: 75px; padding: 4px 8px; font-weight: bold; text-align: center; font-size: 0.95rem; background: #0f172a; border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px; margin-bottom: 0;">
                   <span style="color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">דקות</span>
                 </div>
                 <span style="color: #94a3b8; font-size: 0.78rem;">(0 = זמין מיד ללא צורך להמתין)</span>
@@ -301,7 +340,7 @@
             <div style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                 <label class="form-label" style="color: #fbbf24; font-weight: 800; margin: 0;">
-                  💡 4. רמזים לתחנה החדשה (ניתן להוסיף כמה שרוצים, או להשאיר ריק ללא רמזים):
+                  💡 4. רמזים לתחנה החדשה (ניתן להוסיף כמה שרוצים, או להשאיר ריק):
                 </label>
                 <button type="button" id="btnAddNewStationHint" class="btn-small" style="background: #0284c7; padding: 4px 10px; font-size: 0.8rem; font-weight: bold;">
                   ➕ הוסף רמז
@@ -321,18 +360,120 @@
       </div>
     </div>
 
-    <!-- אזור טאב 3: מאגר צפנים חי ועריכ (Cheat Sheet) -->
+    <!-- טאב 3: ניהול מצרכים בין תחנות והגדרות משחק -->
+    <div id="tabContentIngredients" style="display: none;">
+      <!-- אזור 1: ניהול מצרכים / פרסים -->
+      <div style="background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 20px; margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+          <div>
+            <h2 style="color: #fbbf24; font-size: 1.4rem; font-weight: 900; margin: 0 0 4px 0;">🎁 ניהול מצרכים / פרסים בין תחנות</h2>
+            <p style="color: #94a3b8; font-size: 0.9rem; margin: 0;">
+              בחרי איזה מצרכים ייפתחו לשחקנים, אחרי כמה תחנות מושלמות כל מצרך ייפתח, ואפילו העלי תמונה אישית לכל מצרך!
+            </p>
+          </div>
+          <button id="btnOpenAddIngredientPanel" class="btn-small" style="background: #0284c7; padding: 10px 18px; font-size: 0.95rem; font-weight: bold;">
+            ➕ הוסף מצרך חדש
+          </button>
+        </div>
+
+        <!-- טופס הוספת מצרך חדש -->
+        <div id="addIngredientPanel" style="display: none; background: #0f172a; border: 2px dashed #fbbf24; border-radius: 14px; padding: 18px; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="color: #fbbf24; font-size: 1.15rem; font-weight: 800; margin: 0;">➕ הוספת מצרך חדש</h3>
+            <button type="button" id="btnCloseAddIngredientPanel" style="background: none; border: none; color: #94a3b8; font-size: 1.3rem; cursor: pointer;">✕</button>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+            <div>
+              <label class="form-label">🏷️ שם המצרך:</label>
+              <input type="text" id="newIngName" class="form-input" placeholder="לדוגמה: שוקולד / פתיבר / פרס...">
+            </div>
+            <div>
+              <label class="form-label">🎯 מתי מתקבל? (אחרי כמה תחנות שהושלמו):</label>
+              <input type="number" id="newIngUnlockAfter" class="form-input" min="1" max="99" value="1" style="text-align: center; font-weight: 900; color: #fbbf24;">
+            </div>
+            <div>
+              <label class="form-label">✨ אימוג'י (יוצג אם לא הועלתה תמונה):</label>
+              <input type="text" id="newIngIcon" class="form-input" value="🎁" style="text-align: center; font-size: 1.2rem;">
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label class="form-label">📝 תיאור קצר (יוצג בפופאפ כשנפתח המצרך):</label>
+              <input type="text" id="newIngDesc" class="form-input" placeholder="תיאור קצר ומשמח למצרך...">
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label class="form-label" style="color: #38bdf8; font-weight: 800;">🖼️ תמונה למצרך (אופציונלי):</label>
+              <div class="img-upload-box">
+                <img id="newIngImagePreview" class="img-thumb-preview" style="display: none;" alt="תצוגה מקדימה">
+                <input type="hidden" id="newIngImageUrl" value="">
+                <div style="flex: 1; min-width: 200px;">
+                  <input type="file" id="newIngImageFile" accept="image/*" style="color: #cbd5e1; font-size: 0.85rem;">
+                  <div id="newIngImageStatus" style="font-size: 0.78rem; color: #94a3b8; margin-top: 4px;">בחרי תמונה למצרך (אופציונלי)</div>
+                </div>
+                <button type="button" id="btnRemoveNewIngImage" class="btn-small" style="background: #dc2626; display: none;">🗑️ הסר תמונה</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top: 14px; display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" id="btnCancelAddIngredient" class="btn-small" style="background: #475569;">ביטול</button>
+            <button type="button" id="btnConfirmAddIngredient" class="btn-small" style="background: #10b981; padding: 8px 20px;">שמור והוסף מצרך ✨</button>
+          </div>
+        </div>
+
+        <div id="ingredientsEditorsContainer"></div>
+      </div>
+
+      <!-- אזור 2: הגדרות כלליות של המשחק ומסך הסיום (ללא שום טקסט קשיח!) -->
+      <div style="background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 20px;">
+        <h2 style="color: #38bdf8; font-size: 1.3rem; font-weight: 900; margin: 0 0 6px 0;">⚙️ הגדרות כלליות ומסך הניצחון</h2>
+        <p style="color: #94a3b8; font-size: 0.88rem; margin: 0 0 16px 0;">שליטה מלאה בכותרת המשחק, כותרת פס המצרכים והטקסטים המוצגים לקבוצה שמסיימת את המירוץ.</p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
+          <div>
+            <label class="form-label">🏆 שם המשחק (כותרת ראשית):</label>
+            <input type="text" id="settingGameTitle" class="form-input" placeholder="המירוץ למיליון">
+          </div>
+          <div>
+            <label class="form-label">🎒 כותרת סרגל המצרכים העליון:</label>
+            <input type="text" id="settingIngredientsBarTitle" class="form-input" placeholder="מצרכים שנאספו במירוץ">
+          </div>
+          <div>
+            <label class="form-label">🎉 כותרת מסך הניצחון בסיום:</label>
+            <input type="text" id="settingVictoryTitle" class="form-input" placeholder="כל הכבוד! סיימתם את המירוץ!">
+          </div>
+          <div>
+            <label class="form-label">✨ תת-כותרת מסך הניצחון:</label>
+            <input type="text" id="settingVictorySubtitle" class="form-input" placeholder="השלמתם בהצלחה את כל התחנות במשחק!">
+          </div>
+          <div>
+            <label class="form-label">📌 כותרת תיבת המשימה הסופית:</label>
+            <input type="text" id="settingVictoryTaskTitle" class="form-input" placeholder="המשימה הסופית:">
+          </div>
+          <div>
+            <label class="form-label">📣 הוראה בסיום המירוץ:</label>
+            <input type="text" id="settingVictoryTaskText" class="form-input" placeholder="גשו מיד אל המנחה לקבלת ההנחיות האחרונות!">
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 12px; margin-top: 10px;">
+          <button type="button" id="btnSaveGameSettings" class="btn-small" style="background: #10b981; padding: 10px 22px; font-size: 0.95rem;">💾 שמור הגדרות משחק</button>
+          <span id="settingsSavedMsg" style="display: none; color: #34d399; font-weight: bold; font-size: 0.9rem;">✓ ההגדרות נשמרו וסונכרנו!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- טאב 4: מאגר תשובות (Cheat Sheet) -->
     <div id="tabContentCheat" style="display: none;">
       <div style="background: #111827; border: 1px solid #1f2937; border-radius: var(--radius-lg); padding: 22px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
           <div>
-            <h2 style="color: #fbbf24; font-size: 1.4rem; font-weight: 900; margin: 0 0 4px 0;">📋 מאגר כל התשובות והצפנים (מתעדכן בלייב ועריכ)</h2>
+            <h2 style="color: #fbbf24; font-size: 1.4rem; font-weight: 900; margin: 0 0 4px 0;">📋 מאגר כל התשובות והצפנים (מתעדכן בלייב ועריך)</h2>
             <p style="color: #9ca3af; font-size: 0.9rem; margin: 0;">
-              מאגר זה מתעדכן בזמן אמת לפי כל התחנות. ניתן לערוך ישירות בטבלה את השם, המיקום והקוד הסודי, ולשמור בלחיצת כפתור!
+              רק התשובות שמופיעות כאן יתקבלו אצל השחקנים. ניתן לערוך ישירות בטבלה ולשמור בלחיצת כפתור!
             </p>
           </div>
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <input type="text" id="cheatSearchInput" placeholder="🔍 חיפוש תחנה, קוד או מיקום..." class="form-input" style="max-width: 240px; padding: 7px 12px; font-size: 0.85rem;">
+            <input type="text" id="cheatSearchInput" placeholder="🔍 חיפוש תחנה, קוד או מיקום..." class="form-input" style="max-width: 240px; padding: 7px 12px; font-size: 0.85rem; margin-bottom: 0;">
             <button id="btnSaveAllCheatRows" class="btn-small" style="background: #10b981; padding: 8px 16px; font-weight: bold;">
               💾 שמור את כל השינויים במאגר
             </button>
@@ -346,33 +487,28 @@
                 <th style="width: 65px; text-align: center;">מס'</th>
                 <th style="min-width: 160px;">שם התחנה</th>
                 <th style="min-width: 140px;">מיקום בשטח</th>
-                <th style="min-width: 140px;">קוד / תשובה נכונה</th>
-                <th style="min-width: 180px;">רמז / הערות למנחה</th>
+                <th style="min-width: 140px;">קוד / תשובה מדויקת</th>
+                <th style="min-width: 180px;">רמזים (מופרדים ב-|)</th>
                 <th style="width: 95px; text-align: center;">פעולות</th>
               </tr>
             </thead>
-            <tbody id="cheatSheetTableBody">
-              <!-- ירונדר דינמית על ידי renderCheatSheet -->
-            </tbody>
+            <tbody id="cheatSheetTableBody"></tbody>
           </table>
         </div>
 
         <div style="margin-top: 24px; background: #0f172a; padding: 16px; border-radius: 12px; border: 1px solid #334155;">
-          <h4 style="color: #fbbf24; margin-top: 0; margin-bottom: 8px;">🍰 7 המצרכים הנפתחים לאורך המירוץ:</h4>
-          <p style="color: #cbd5e1; font-size: 0.95rem; margin: 0; line-height: 1.6;">
-            1. 🍪 <strong>פתיבר</strong> (נפתח אחרי 2 תחנות)<br>
-            2. 🧈 <strong>חמאה</strong> (נפתח אחרי 4 תחנות)<br>
-            3. 🍫 <strong>שוקולד</strong> (נפתח אחרי 7 תחנות)<br>
-            4. ☕ <strong>קקאו</strong> (נפתח אחרי 9 תחנות)<br>
-            5. 🥛 <strong>חלב</strong> (נפתח אחרי 11 תחנות)<br>
-            6. 🍬 <strong>סוכריות</strong> (נפתח אחרי 13 תחנות)<br>
-            7. 🥥 <strong>קוקוס</strong> (נפתח אחרי 15 תחנות)<br>
-            $\rightarrow$ <strong>בתחנה 17: מכינים כדורי שוקולד!</strong>
-          </p>
+          <h4 style="color: #fbbf24; margin-top: 0; margin-bottom: 8px;">🎁 המצרכים המוגדרים כרגע במשחק:</h4>
+          <div id="cheatIngredientsList" style="color: #cbd5e1; font-size: 0.92rem; line-height: 1.7;"></div>
         </div>
       </div>
     </div>
 
+  </div>
+
+  <!-- קרדיט קבוע בצד -->
+  <div class="credit-side-badge" aria-label="קרדיט">
+    <span class="credit-dot">✨</span>
+    <span>מאיה נחום • יחידת מא"ב</span>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
@@ -387,26 +523,63 @@
     const inputTeamsCount = document.getElementById('inputTeamsCount');
     const btnSaveTeamsCount = document.getElementById('btnSaveTeamsCount');
     const stationEditorsContainer = document.getElementById('stationEditorsContainer');
+    const ingredientsEditorsContainer = document.getElementById('ingredientsEditorsContainer');
 
     // טאבים
     const tabBtnTeams = document.getElementById('tabBtnTeams');
     const tabBtnEditor = document.getElementById('tabBtnEditor');
+    const tabBtnIngredients = document.getElementById('tabBtnIngredients');
     const tabBtnCheat = document.getElementById('tabBtnCheat');
     const tabContentTeams = document.getElementById('tabContentTeams');
     const tabContentEditor = document.getElementById('tabContentEditor');
+    const tabContentIngredients = document.getElementById('tabContentIngredients');
     const tabContentCheat = document.getElementById('tabContentCheat');
 
-    let currentSystemConfig = { strictMode: true, minRequiredAnswers: 5, numTeams: 10 };
+    let currentSystemConfig = { strictMode: true, requiredMode: 'three_quarters', numTeams: 10 };
     let cachedStations = [];
+    let cachedIngredients = [];
+    let cachedGameSettings = {};
+    let lastStationsHash = '';
+    let lastIngredientsHash = '';
     let currentAdminCode = '';
 
+    function escapeAttr(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // עזר להעלאת תמונה לשרת
+    async function uploadImageFile(file, category) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const res = await fetch('/api/admin/upload-image', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                code: currentAdminCode,
+                dataUrl: reader.result,
+                category
+              })
+            });
+            const data = await res.json();
+            if (data.success && data.imageUrl) resolve(data.imageUrl);
+            else reject(new Error(data.error || 'שגיאה בהעלאת התמונה'));
+          } catch (err) {
+            reject(err);
+          }
+        };
+        reader.onerror = () => reject(new Error('שגיאה בקריאת הקובץ'));
+        reader.readAsDataURL(file);
+      });
+    }
+
     function switchTab(activeTab) {
-      tabBtnTeams.classList.remove('active');
-      tabBtnEditor.classList.remove('active');
-      tabBtnCheat.classList.remove('active');
-      tabContentTeams.style.display = 'none';
-      tabContentEditor.style.display = 'none';
-      tabContentCheat.style.display = 'none';
+      [tabBtnTeams, tabBtnEditor, tabBtnIngredients, tabBtnCheat].forEach(b => b.classList.remove('active'));
+      [tabContentTeams, tabContentEditor, tabContentIngredients, tabContentCheat].forEach(c => c.style.display = 'none');
 
       if (activeTab === 'teams') {
         tabBtnTeams.classList.add('active');
@@ -414,6 +587,9 @@
       } else if (activeTab === 'editor') {
         tabBtnEditor.classList.add('active');
         tabContentEditor.style.display = 'block';
+      } else if (activeTab === 'ingredients') {
+        tabBtnIngredients.classList.add('active');
+        tabContentIngredients.style.display = 'block';
       } else if (activeTab === 'cheat') {
         tabBtnCheat.classList.add('active');
         tabContentCheat.style.display = 'block';
@@ -423,42 +599,87 @@
 
     tabBtnTeams.addEventListener('click', () => switchTab('teams'));
     tabBtnEditor.addEventListener('click', () => switchTab('editor'));
+    tabBtnIngredients.addEventListener('click', () => switchTab('ingredients'));
     tabBtnCheat.addEventListener('click', () => switchTab('cheat'));
 
-    btnAdminLogin.addEventListener('click', () => {
+    function doLogin() {
       const code = adminCodeInput.value.trim();
       currentAdminCode = code;
       socket.emit('admin_login', { code });
+    }
+
+    btnAdminLogin.addEventListener('click', doLogin);
+    adminCodeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') doLogin();
     });
 
-    socket.on('admin_auth_success', ({ teams, stations, ingredients, systemConfig }) => {
-      loginSection.style.display = 'none';
-      dashboardSection.style.display = 'block';
-      cachedStations = stations || [];
+    function applyGameSettingsToUI(settings) {
+      if (!settings) return;
+      cachedGameSettings = settings;
+      const titleSpan = document.getElementById('adminHeaderGameTitle');
+      if (titleSpan && settings.gameTitle) titleSpan.textContent = settings.gameTitle;
+
+      const map = {
+        settingGameTitle: settings.gameTitle || '',
+        settingIngredientsBarTitle: settings.ingredientsBarTitle || '',
+        settingVictoryTitle: settings.victoryTitle || '',
+        settingVictorySubtitle: settings.victorySubtitle || '',
+        settingVictoryTaskTitle: settings.victoryTaskTitle || '',
+        settingVictoryTaskText: settings.victoryTaskText || ''
+      };
+      Object.entries(map).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = val;
+      });
+    }
+
+    function handleAdminPayload({ teams, stations, ingredients, gameSettings, systemConfig, lanUrl }, forceRenderEditors = false) {
+      if (lanUrl) {
+        const lanEl = document.getElementById('lanUrlText');
+        if (lanEl) lanEl.textContent = lanUrl;
+      }
       if (systemConfig) {
         currentSystemConfig = systemConfig;
         updateConfigBtn();
       }
-      renderTeams(teams);
-      renderStationEditors(cachedStations);
-      renderCheatSheet(cachedStations);
+      if (gameSettings) {
+        applyGameSettingsToUI(gameSettings);
+      }
+      if (stations) {
+        const newHash = JSON.stringify(stations);
+        cachedStations = stations;
+        if (forceRenderEditors || newHash !== lastStationsHash) {
+          lastStationsHash = newHash;
+          renderStationEditors(cachedStations);
+          renderCheatSheet(cachedStations);
+        }
+      }
+      if (ingredients) {
+        const newIngHash = JSON.stringify(ingredients);
+        cachedIngredients = ingredients;
+        if (forceRenderEditors || newIngHash !== lastIngredientsHash) {
+          lastIngredientsHash = newIngHash;
+          renderIngredientEditors(cachedIngredients);
+          renderCheatIngredients();
+        }
+      }
+      if (teams) {
+        renderTeams(teams);
+      }
+    }
+
+    socket.on('admin_auth_success', (payload) => {
+      loginSection.style.display = 'none';
+      dashboardSection.style.display = 'block';
+      handleAdminPayload(payload, true);
     });
 
     socket.on('admin_auth_failed', ({ message }) => {
       alert(message);
     });
 
-    socket.on('admin_state_update', ({ teams, stations, systemConfig }) => {
-      if (systemConfig) {
-        currentSystemConfig = systemConfig;
-        updateConfigBtn();
-      }
-      if (stations) {
-        cachedStations = stations;
-        renderStationEditors(cachedStations);
-        renderCheatSheet(cachedStations);
-      }
-      renderTeams(teams);
+    socket.on('admin_state_update', (payload) => {
+      handleAdminPayload(payload, false);
     });
 
     function updateConfigBtn() {
@@ -473,7 +694,7 @@
         btnToggleStrictMode.textContent = 'מצב חופשי (שחקן 1 בלבד למעבר) ⚡';
         btnToggleStrictMode.style.background = '#d97706';
       }
-      if (currentSystemConfig.numTeams && inputTeamsCount) {
+      if (currentSystemConfig.numTeams && inputTeamsCount && document.activeElement !== inputTeamsCount) {
         inputTeamsCount.value = currentSystemConfig.numTeams;
       }
     }
@@ -503,50 +724,50 @@
     const btnScatterStations = document.getElementById('btnScatterStations');
     if (btnScatterStations) {
       btnScatterStations.addEventListener('click', () => {
-        if (confirm('האם לחלק אוטומטית תחנת התחלה שונה לכל קבוצה (קבוצה 1 מתחנה 1, קבוצה 2 מתחנה 2 וכו\')? שימי לב: התחנה האחרונה תישאר תמיד אחרונה!')) {
+        if (confirm('האם לחלק אוטומטית תחנת התחלה שונה לכל קבוצה? שימי לב: התחנה האחרונה תישאר תמיד אחרונה!')) {
           socket.emit('admin_scatter_start_stations');
         }
       });
     }
 
-    // כרטיסי קבוצות בלייב ומדד רמזים
+    // --- טאב 1: כרטיסי קבוצות בלייב ---
     function renderTeams(teams) {
       teamsAdminGrid.innerHTML = '';
       const hintsSummaryRow = document.getElementById('hintsSummaryRow');
       if (hintsSummaryRow) hintsSummaryRow.innerHTML = '';
 
       const maxTeams = currentSystemConfig.numTeams || 10;
+      const totalIngredientsCount = cachedIngredients.length;
+      const finalStationIndex = cachedStations.findIndex(s => s.isFinal);
+      const effectiveFinalIdx = finalStationIndex !== -1 ? finalStationIndex : cachedStations.length - 1;
+      const regularStations = cachedStations.filter((_, idx) => cachedStations.length <= 1 || idx !== effectiveFinalIdx);
+
       Object.values(teams).filter(team => parseInt(team.id) <= maxTeams || team.members.length > 0).forEach(team => {
-        const curStationIdx = team.stationOrder[team.currentStepIndex];
-        const station = cachedStations[curStationIdx] || cachedStations.find(s => s.id === (curStationIdx + 1)) || { id: curStationIdx + 1, name: `תחנה ${curStationIdx + 1}` };
-        const answersForSt = team.stationAnswers[station.id] || {};
+        const hasStations = cachedStations.length > 0 && team.stationOrder && team.stationOrder.length > 0;
+        const curStationIdx = hasStations ? team.stationOrder[Math.min(team.currentStepIndex, team.stationOrder.length - 1)] : -1;
+        const station = hasStations ? (cachedStations[curStationIdx] || { id: curStationIdx + 1, name: `תחנה ${curStationIdx + 1}` }) : null;
+        const answersForSt = station ? (team.stationAnswers[station.id] || {}) : {};
         const answeredCount = Object.keys(answersForSt).length;
-        const totalRemaining = team.stationOrder.length - team.completedStations.length;
+        const totalRemaining = hasStations ? Math.max(0, team.stationOrder.length - team.completedStations.length) : 0;
         const isActive = team.members.length > 0;
+
         let hintsCount = 0;
         const hintsUnlockedObj = team.unlockedHints || {};
-        Object.entries(hintsUnlockedObj).forEach(([stId, val]) => {
+        Object.values(hintsUnlockedObj).forEach(val => {
           if (typeof val === 'number') hintsCount += val;
           else if (val) hintsCount += 1;
         });
         const hintsUnlockedStations = Object.keys(hintsUnlockedObj);
 
-        // סינון תחנות רגילות עבור בחירת תחנת התחלה (התחנה הסופית אינה תחנת התחלה חוקית!)
-        const regularStations = cachedStations.filter((s, idx) => {
-          const isFinal = (s.type === 'admin_custom_final' || idx === cachedStations.length - 1 || s.id === 17);
-          return !isFinal;
-        });
-
-        const currentFirstStationIndex = (team.stationOrder && team.stationOrder.length > 0) ? team.stationOrder[0] : 0;
-        const currentFirstStation = cachedStations[currentFirstStationIndex] || cachedStations.find(s => s.id === (currentFirstStationIndex + 1));
+        const currentFirstStationIndex = hasStations ? team.stationOrder[0] : 0;
+        const currentFirstStation = hasStations ? cachedStations[currentFirstStationIndex] : null;
         const currentStartId = team.startStationId || (currentFirstStation ? currentFirstStation.id : 1);
 
-        // הוספה לשורת המדד המרוכז
         if (hintsSummaryRow) {
           const pill = document.createElement('div');
-          pill.style.cssText = `background: ${hintsCount > 0 ? 'rgba(245, 158, 11, 0.15)' : '#1f2937'}; border: 1px solid ${hintsCount > 0 ? '#f59e0b' : '#374151'}; border-radius: 10px; padding: 10px 8px; text-align: center; transition: all 0.2s;`;
+          pill.style.cssText = `background: ${hintsCount > 0 ? 'rgba(245, 158, 11, 0.15)' : '#1f2937'}; border: 1px solid ${hintsCount > 0 ? '#f59e0b' : '#374151'}; border-radius: 10px; padding: 10px 8px; text-align: center;`;
           pill.innerHTML = `
-            <div style="font-weight: 700; color: #f3f4f6; font-size: 0.85rem;">${team.name}</div>
+            <div style="font-weight: 700; color: #f3f4f6; font-size: 0.85rem;">${escapeHtml(team.name)}</div>
             <div style="font-size: 1.4rem; font-weight: 900; color: ${hintsCount > 0 ? '#fbbf24' : '#6b7280'}; margin: 3px 0;">${hintsCount}</div>
             <div style="font-size: 0.72rem; color: #9ca3af;">רמזים שנלקחו</div>
           `;
@@ -557,50 +778,45 @@
         card.className = `team-admin-card ${isActive ? 'active-team' : ''}`;
         card.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="font-size: 1.25rem; font-weight: 800; color: #fbbf24; margin: 0;">${team.name}</h3>
+            <h3 style="font-size: 1.25rem; font-weight: 800; color: #fbbf24; margin: 0;">${escapeHtml(team.name)}</h3>
             <span class="badge-status" style="background: ${isActive ? '#064e3b' : '#374151'}; color: ${isActive ? '#34d399' : '#9ca3af'};">
               ${team.members.length} מחוברים
             </span>
           </div>
 
           <div style="font-size: 0.95rem; color: #cbd5e1; line-height: 1.5; margin-top: 6px;">
-            <div>תחנה נוכחית: <strong style="color: #38bdf8;">תחנה ${station.id} - ${station.name}</strong></div>
-            <div>שלב במסלול: <strong>שלב ${team.currentStepIndex + 1} מתוך ${team.stationOrder.length}</strong></div>
+            <div>תחנה נוכחית: <strong style="color: #38bdf8;">${station ? `תחנה ${station.id} - ${escapeHtml(station.name)}` : 'אין תחנות עדיין'}</strong></div>
+            <div>שלב במסלול: <strong>${hasStations ? `שלב ${team.currentStepIndex + 1} מתוך ${team.stationOrder.length}` : '0 / 0'}</strong></div>
             <div>תחנות שנותרו: <strong style="color: #f59e0b;">${totalRemaining}</strong></div>
-            <div>תשובות שנרשמו בתחנה: <strong style="color: #34d399;">${answeredCount}</strong></div>
-            <div>מצרכים שנפתחו: <strong style="color: #fbbf24;">${team.unlockedIngredients.length} מתוך 7</strong></div>
-            
+            <div>תשובות נכונות בתחנה: <strong style="color: #34d399;">${answeredCount}</strong></div>
+            <div>מצרכים שנפתחו: <strong style="color: #fbbf24;">${team.unlockedIngredients.length} מתוך ${totalIngredientsCount}</strong></div>
+
             <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 7px 10px; margin: 8px 0;">
               <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-weight: 700; color: #fef08a;">💡 רמזים שנלקחו:</span>
-                <strong style="color: ${hintsCount > 0 ? '#fbbf24' : '#9ca3af'}; font-size: 1.15rem; font-weight: 900;">${hintsCount} רמזים</strong>
+                <strong style="color: ${hintsCount > 0 ? '#fbbf24' : '#9ca3af'}; font-size: 1.1rem; font-weight: 900;">${hintsCount} רמזים</strong>
               </div>
               ${hintsCount > 0 ? `<div style="font-size: 0.72rem; color: #fde047; margin-top: 3px;">בתחנות מס': ${hintsUnlockedStations.join(', ')}</div>` : '<div style="font-size: 0.72rem; color: #64748b; margin-top: 3px;">לא נלקחו רמזים עדיין</div>'}
             </div>
 
-            <!-- בחירת תחנת התחלה ייעודית לקבוצה -->
-            <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid #3b82f6; border-radius: 8px; padding: 8px 10px; margin: 10px 0;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-                <label style="font-size: 0.82rem; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 4px;">
-                  <span>🚩 בחר תחנת התחלה לקבוצה:</span>
-                </label>
-                <span class="start-station-saved-badge" style="display: none; color: #34d399; font-size: 0.75rem; font-weight: 800;">✓ נשמר ועודכן!</span>
+            ${regularStations.length > 0 ? `
+              <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid #3b82f6; border-radius: 8px; padding: 8px 10px; margin: 10px 0;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                  <label style="font-size: 0.82rem; font-weight: 800; color: #38bdf8;">🚩 תחנת התחלה לקבוצה:</label>
+                  <span class="start-station-saved-badge" style="display: none; color: #34d399; font-size: 0.75rem; font-weight: 800;">✓ נשמר!</span>
+                </div>
+                <select class="select-start-station form-input" data-team="${team.id}" style="width: 100%; background: #0f172a; color: #fbbf24; border: 1px solid #475569; border-radius: 6px; padding: 5px 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; margin-bottom: 4px;">
+                  ${regularStations.map(st => `
+                    <option value="${st.id}" ${st.id === currentStartId ? 'selected' : ''}>
+                      תחנה ${st.id}: ${escapeHtml(st.name)}
+                    </option>
+                  `).join('')}
+                </select>
+                <div style="font-size: 0.72rem; color: #94a3b8;">התחנה האחרונה תמיד נשארת בסוף המסלול 🏆</div>
               </div>
-              <select class="select-start-station form-input" data-team="${team.id}" style="width: 100%; background: #0f172a; color: #fbbf24; border: 1px solid #475569; border-radius: 6px; padding: 5px 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
-                ${regularStations.map(st => `
-                  <option value="${st.id}" ${st.id === currentStartId ? 'selected' : ''}>
-                    תחנה ${st.id}: ${st.name}
-                  </option>
-                `).join('')}
-              </select>
-              <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 4px;">
-                הקבוצה תתחיל בתחנה זו, תעבור את כל המסלול ותסיים בתחנת הסיום 🏆
-              </div>
-            </div>
+            ` : ''}
 
-            ${team.isGameCompleted ? '<div style="color: #4ade80; font-weight: 900; margin-top: 4px;">🏆 סיימו את המירוץ בהצלחה!</div>' : ''}
-            ${team.sabotagedUntil && team.sabotagedUntil > Date.now() ? `<div style="color: #ef4444; font-weight: 900; background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; border-radius: 6px; padding: 4px 8px; margin-top: 6px;">🛑 מוקפאים כעת בריקרול ע"י ${team.sabotageByTeam || 'סבוטאז'}!</div>` : ''}
-            ${team.sabotageTriggered ? `<div style="color: #f97316; font-size: 0.82rem; font-weight: 700; margin-top: 4px;">⚡ שיגרו חסימה לקבוצה ${team.sabotageTarget}!</div>` : ''}
+            ${team.isGameCompleted ? `<div style="color: #4ade80; font-weight: 900; margin-top: 4px;">${team.finishRank === 1 ? '🥇' : team.finishRank === 2 ? '🥈' : team.finishRank === 3 ? '🥉' : '🏅'} סיימו את המירוץ – מקום ${team.finishRank || ''}!</div>` : ''}
           </div>
 
           <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
@@ -615,19 +831,13 @@
           selectStart.addEventListener('change', (e) => {
             const chosenStationId = parseInt(e.target.value);
             if (!chosenStationId) return;
-
             if (team.currentStepIndex > 0) {
               if (!confirm(`${team.name} כבר התחילה להתקדם במסלול (שלב ${team.currentStepIndex + 1}). שינוי תחנת ההתחלה יאפס את מסלול הקבוצה להתחלה מתחנה ${chosenStationId}. להמשיך?`)) {
                 e.target.value = currentStartId;
                 return;
               }
             }
-
-            socket.emit('admin_set_team_start_station', {
-              teamId: team.id,
-              startStationId: chosenStationId
-            });
-
+            socket.emit('admin_set_team_start_station', { teamId: team.id, startStationId: chosenStationId });
             const badge = card.querySelector('.start-station-saved-badge');
             if (badge) {
               badge.style.display = 'inline';
@@ -657,9 +867,20 @@
       });
     }
 
-    // עריכת כל התחנות (מיקום, שאלה, תשובה נכונה, רמזים דינמיים)
+    // --- טאב 2: עריכת ובניית תחנות ---
     function renderStationEditors(stations) {
       stationEditorsContainer.innerHTML = '';
+
+      if (!stations || stations.length === 0) {
+        stationEditorsContainer.innerHTML = `
+          <div style="text-align: center; padding: 40px 20px; background: #0f172a; border: 2px dashed #334155; border-radius: 14px; color: #94a3b8;">
+            <div style="font-size: 2.5rem; margin-bottom: 8px;">🗺️</div>
+            <h3 style="color: #fbbf24; margin: 0 0 6px 0;">עדיין אין תחנות במשחק!</h3>
+            <p style="margin: 0; font-size: 0.9rem;">לחצי על הכפתור <strong>"➕ הוסף תחנה חדשה"</strong> למעלה כדי לבנות את התחנות שלך.</p>
+          </div>
+        `;
+        return;
+      }
 
       stations.forEach(st => {
         const card = document.createElement('div');
@@ -667,17 +888,19 @@
         card.id = `stationCard_${st.id}`;
 
         const hintsList = Array.isArray(st.hints) ? [...st.hints] : (st.hint ? [st.hint] : []);
+        const hasImg = !!(st.image && st.image.trim() !== '');
 
         card.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #1e293b; padding-bottom: 8px; flex-wrap: wrap; gap: 8px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="background: #f59e0b; color: #0f172a; font-weight: 900; padding: 2px 8px; border-radius: 6px; font-size: 0.85rem;">תחנה #${st.id}</span>
-              <strong style="color: #f8fafc; font-size: 1.1rem;">${st.name}</strong>
-              <span style="color: #64748b; font-size: 0.8rem;">(${st.badge || ''})</span>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span style="background: ${st.isFinal ? '#eab308' : '#38bdf8'}; color: #0f172a; font-weight: 900; padding: 2px 9px; border-radius: 6px; font-size: 0.85rem;">
+                ${st.isFinal ? `🏆 תחנת סיום #${st.id}` : `תחנה #${st.id}`}
+              </span>
+              <strong style="color: #f8fafc; font-size: 1.1rem;">${escapeHtml(st.name)}</strong>
             </div>
             <div style="display: flex; gap: 8px;">
               <button class="btn-small btn-save-station" data-id="${st.id}" style="background: #10b981; font-weight: bold;">שמור שינויים 💾</button>
-              ${st.type !== 'admin_custom_final' ? `<button class="btn-small btn-delete-station" data-id="${st.id}" style="background: #dc2626; font-weight: bold;">מחק 🗑️</button>` : ''}
+              <button class="btn-small btn-delete-station" data-id="${st.id}" style="background: #dc2626; font-weight: bold;">מחק 🗑️</button>
             </div>
           </div>
 
@@ -685,53 +908,68 @@
             <div style="grid-column: 1 / -1; display: grid; grid-template-columns: minmax(100px, 130px) 1fr; gap: 12px; background: rgba(30, 41, 59, 0.6); padding: 12px 14px; border-radius: 10px; border: 1px solid #3b82f6;">
               <div>
                 <label class="form-label" style="color: #fbbf24; font-weight: 800;">🔢 מספר התחנה:</label>
-                <input type="number" class="form-input st-new-id" value="${st.id}" min="1" max="99" style="text-align: center; font-weight: 900; color: #fbbf24; font-size: 1.15rem;">
+                <input type="number" class="form-input st-new-id" value="${st.id}" min="1" max="99" ${st.isFinal ? 'disabled title="תחנת סיום תמיד אחרונה"' : ''} style="text-align: center; font-weight: 900; color: #fbbf24; font-size: 1.15rem; margin-bottom: 0;">
               </div>
               <div>
                 <label class="form-label" style="color: #38bdf8; font-weight: 800;">🏷️ שם התחנה (כותרת המוצגת לשחקנים):</label>
-                <input type="text" class="form-input st-name" value="${st.name || ''}" placeholder="הזינו את שם התחנה...">
+                <input type="text" class="form-input st-name" value="${escapeAttr(st.name)}" placeholder="הזינו את שם התחנה..." style="margin-bottom: 0;">
               </div>
             </div>
 
             <div>
-              <label class="form-label">📍 1. מיקום התחנה בשטח:</label>
-              <input type="text" class="form-input st-location" value="${st.location || ''}" placeholder="לדוגמה: ליד הספסלים בחורשת האורנים...">
+              <label class="form-label">📍 1. מיקום התחנה בשטח (מוצג מעל התחנה!):</label>
+              <input type="text" class="form-input st-location" value="${escapeAttr(st.location)}" placeholder="לדוגמה: ליד הספסלים (השאירי ריק אם אין מיקום)...">
 
-              <label class="form-label">🔑 2. התשובה הנכונה / הקוד שעל השחקנים להזין:</label>
-              <input type="text" class="form-input st-answer" value="${st.answer || ''}" placeholder="קוד סודי לפתיחה...">
+              <label class="form-label">🔑 2. התשובה המדויקת (רק היא תתקבל!):</label>
+              <input type="text" class="form-input st-answer" value="${escapeAttr(st.answer)}" placeholder="התשובה המדויקת (חלופות מופרדות ב-|)">
             </div>
 
             <div>
               <label class="form-label">❓ 3. השאלה / ההוראה המוצגת לשחקנים:</label>
-              <textarea class="form-textarea st-question" rows="2" placeholder="טקסט השאלה או ההוראות...">${st.question || ''}</textarea>
+              <textarea class="form-textarea st-question" rows="4" placeholder="טקסט השאלה או ההוראות...">${escapeHtml(st.question)}</textarea>
             </div>
 
-            <div style="grid-column: 1 / -1; background: rgba(30, 41, 59, 0.5); border: 1px solid #3b82f6; border-radius: 10px; padding: 12px 14px; margin-top: 4px;">
+            <!-- העלאת תמונה לתחנה -->
+            <div style="grid-column: 1 / -1;">
+              <label class="form-label" style="color: #38bdf8; font-weight: 800;">🖼️ תמונה לתחנה (אופציונלי):</label>
+              <div class="img-upload-box">
+                <img class="img-thumb-preview st-image-preview" src="${escapeAttr(st.image)}" style="${hasImg ? '' : 'display: none;'}" alt="תמונת תחנה">
+                <input type="hidden" class="st-image-url" value="${escapeAttr(st.image)}">
+                <div style="flex: 1; min-width: 200px;">
+                  <input type="file" class="st-image-file" accept="image/*" style="color: #cbd5e1; font-size: 0.85rem;">
+                  <div class="st-image-status" style="font-size: 0.78rem; color: #94a3b8; margin-top: 4px;">
+                    ${hasImg ? 'תמונה קיימת. ניתן להחליף בקובץ חדש או להסיר.' : 'לא הועלתה תמונה לתחנה זו.'}
+                  </div>
+                </div>
+                <button type="button" class="btn-small btn-remove-st-image" style="background: #dc2626; ${hasImg ? '' : 'display: none;'}">🗑️ הסר תמונה</button>
+              </div>
+            </div>
+
+            <div style="grid-column: 1 / -1; background: rgba(30, 41, 59, 0.5); border: 1px solid #3b82f6; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
+              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;">
+                <input type="checkbox" class="st-is-final" ${st.isFinal ? 'checked' : ''} style="width: 20px; height: 20px; accent-color: #eab308; cursor: pointer;">
+                <span style="color: #fde047; font-weight: 800; font-size: 0.92rem;">🏆 זוהי תחנת הסיום של המשחק (תישאר תמיד אחרונה אצל כל הקבוצות)</span>
+              </label>
+
               <label style="display: flex; align-items: flex-start; gap: 12px; cursor: pointer; user-select: none;">
                 <input type="checkbox" class="st-allow-solution" ${st.allowSolutionReveal !== false ? 'checked' : ''} style="width: 22px; height: 22px; accent-color: #f59e0b; cursor: pointer; margin-top: 2px;">
                 <div style="flex: 1;">
-                  <div style="color: #fbbf24; font-weight: 800; font-size: 0.95rem; display: flex; align-items: center; gap: 6px;">
-                    <span>🔓 אפשרות חשיפת פתרון בתחנה זו (מחיר: שיר מני ממטרה) 🚿🎶</span>
+                  <div style="color: #fbbf24; font-weight: 800; font-size: 0.95rem;">
+                    🔓 אפשרות חשיפת פתרון בתחנה זו (מחיר: שיר מני ממטרה) 🚿🎶
                   </div>
-                  <p style="color: #cbd5e1; font-size: 0.8rem; margin: 3px 0 8px 0; line-height: 1.4;">
-                    <strong>מסומן (ברירת מחדל):</strong> השחקנים יוכלו להצביע (לפחות 50%) ולצפות בשיר של מני ממטרה של דקה כדי לחשוף את הפתרון.<br>
-                    <strong>לא מסומן:</strong> התחנה חסומה לחשיפת פתרון! לא יופיע לשחקנים כפתור מני ממטרה והם חייבים לפתור בעצמם.
-                  </p>
                   <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); flex-wrap: wrap;">
-                    <label style="color: #93c5fd; font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; gap: 6px;">
-                      <span>⏳ תוך כמה זמן הפתרון ייפתח? (זמן נעילה בדקות):</span>
-                    </label>
+                    <span style="color: #93c5fd; font-weight: 700; font-size: 0.85rem;">⏳ תוך כמה זמן הפתרון ייפתח? (זמן נעילה בדקות):</span>
                     <div style="display: flex; align-items: center; gap: 6px;">
-                      <input type="number" min="0" max="180" class="form-input st-solution-lockout" value="${typeof st.solutionLockoutMinutes === 'number' ? st.solutionLockoutMinutes : 10}" style="width: 75px; padding: 4px 8px; font-weight: bold; text-align: center; font-size: 0.95rem; background: #0f172a; border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px;">
+                      <input type="number" min="0" max="180" class="form-input st-solution-lockout" value="${typeof st.solutionLockoutMinutes === 'number' ? st.solutionLockoutMinutes : 10}" style="width: 75px; padding: 4px 8px; font-weight: bold; text-align: center; font-size: 0.95rem; background: #0f172a; border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px; margin-bottom: 0;">
                       <span style="color: #cbd5e1; font-size: 0.85rem; font-weight: 600;">דקות</span>
                     </div>
-                    <span style="color: #94a3b8; font-size: 0.78rem;">(0 = זמין מיד ללא צורך להמתין)</span>
+                    <span style="color: #94a3b8; font-size: 0.78rem;">(0 = זמין מיד ללא המתנה)</span>
                   </div>
                 </div>
               </label>
             </div>
 
-            <div style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 4px;">
+            <div style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
                 <label class="form-label" style="color: #fbbf24; font-weight: 800; margin: 0;">
                   💡 4. רמזים לתחנה זו (<span class="hints-count-label">${hintsList.length} רמזים מוגדרים</span>):
@@ -740,22 +978,52 @@
                   ➕ הוסף רמז לתחנה
                 </button>
               </div>
-              <p style="color: #94a3b8; font-size: 0.8rem; margin: 0 0 10px 0;">
-                כל רמז ייפתח בנפרד לשחקנים בהצבעת שליש מהקבוצה וסרטון חתולים של דקה. אם אין רמזים כלל, השחקנים יוכלו לפתוח ישירות את הפתרון המלא במני ממטרה.
-              </p>
               <div class="st-hints-container" style="display: flex; flex-direction: column; gap: 8px;"></div>
             </div>
           </div>
-          <div class="save-msg" style="color: #34d399; font-size: 0.8rem; font-weight: bold; margin-top: 4px; display: none;">✓ השינויים נשמרו בהצלחה וסונכרנו לשחקנים!</div>
+          <div class="save-msg" style="color: #34d399; font-size: 0.85rem; font-weight: bold; margin-top: 8px; display: none;">✓ השינויים נשמרו בהצלחה וסונכרנו לשחקנים!</div>
         `;
 
+        // העלאת תמונה לתחנה קיימת
+        const fileInput = card.querySelector('.st-image-file');
+        const imgPreview = card.querySelector('.st-image-preview');
+        const imgUrlInput = card.querySelector('.st-image-url');
+        const imgStatus = card.querySelector('.st-image-status');
+        const btnRemoveImg = card.querySelector('.btn-remove-st-image');
+
+        fileInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          imgStatus.textContent = 'מעלה תמונה... ⏳';
+          try {
+            const url = await uploadImageFile(file, 'stations');
+            imgUrlInput.value = url;
+            imgPreview.src = url;
+            imgPreview.style.display = 'block';
+            btnRemoveImg.style.display = 'inline-block';
+            imgStatus.textContent = '✓ התמונה הועלתה! לחצי על "שמור שינויים 💾" לשמירה.';
+          } catch (err) {
+            imgStatus.textContent = '❌ שגיאה: ' + err.message;
+          }
+        });
+
+        btnRemoveImg.addEventListener('click', () => {
+          imgUrlInput.value = '';
+          imgPreview.src = '';
+          imgPreview.style.display = 'none';
+          btnRemoveImg.style.display = 'none';
+          fileInput.value = '';
+          imgStatus.textContent = 'התמונה הוסרה. לחצי על "שמור שינויים 💾" לעדכון.';
+        });
+
+        // ניהול רמזים
         const hintsContainer = card.querySelector('.st-hints-container');
         const countLabel = card.querySelector('.hints-count-label');
 
         function updateHintsDisplay(hints) {
           hintsContainer.innerHTML = '';
           if (hints.length === 0) {
-            hintsContainer.innerHTML = `<div style="color: #94a3b8; font-size: 0.85rem; padding: 8px; font-style: italic; background: rgba(0,0,0,0.2); border-radius: 6px;">אין רמזים מוגדרים לתחנה זו. השחקנים יקבלו גישה ישירה לחשיפת הפתרון המלא במני ממטרה. לחצו על "➕ הוסף רמז לתחנה" להוספה.</div>`;
+            hintsContainer.innerHTML = `<div style="color: #94a3b8; font-size: 0.85rem; padding: 8px; font-style: italic; background: rgba(0,0,0,0.2); border-radius: 6px;">אין רמזים מוגדרים לתחנה זו. לחצי על "➕ הוסף רמז לתחנה" להוספה.</div>`;
           } else {
             hints.forEach((h, idx) => {
               const row = document.createElement('div');
@@ -763,7 +1031,7 @@
               row.style.cssText = 'display: flex; gap: 8px; align-items: flex-start;';
               row.innerHTML = `
                 <span style="background: #1e293b; color: #fbbf24; padding: 8px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; white-space: nowrap;">רמז #${idx + 1}</span>
-                <textarea class="form-textarea st-hint-item" rows="2" placeholder="טקסט רמז #${idx + 1}...">${h}</textarea>
+                <textarea class="form-textarea st-hint-item" rows="2" placeholder="טקסט רמז #${idx + 1}..." style="margin-bottom: 0;">${escapeHtml(h)}</textarea>
                 <button type="button" class="btn-remove-hint" style="background: #dc2626; color: white; border: none; border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 0.85rem;" title="מחק רמז זה">🗑️</button>
               `;
               row.querySelector('.btn-remove-hint').addEventListener('click', () => {
@@ -785,16 +1053,8 @@
           updateHintsDisplay(curHints);
         });
 
-        card.querySelector('.btn-save-station').addEventListener('click', () => {
-          saveSingleStation(st.id);
-        });
-
-        const btnDel = card.querySelector('.btn-delete-station');
-        if (btnDel) {
-          btnDel.addEventListener('click', () => {
-            deleteSingleStation(st.id, st.name);
-          });
-        }
+        card.querySelector('.btn-save-station').addEventListener('click', () => saveSingleStation(st.id));
+        card.querySelector('.btn-delete-station').addEventListener('click', () => deleteSingleStation(st.id, st.name));
 
         stationEditorsContainer.appendChild(card);
       });
@@ -809,6 +1069,8 @@
       const location = card.querySelector('.st-location').value.trim();
       const question = card.querySelector('.st-question').value.trim();
       const answer = card.querySelector('.st-answer').value.trim();
+      const image = card.querySelector('.st-image-url') ? card.querySelector('.st-image-url').value.trim() : '';
+      const isFinal = card.querySelector('.st-is-final') ? card.querySelector('.st-is-final').checked : false;
 
       const hintInputs = card.querySelectorAll('.st-hint-item');
       const hints = Array.from(hintInputs).map(i => i.value.trim()).filter(h => h.length > 0);
@@ -828,18 +1090,22 @@
           location,
           question,
           answer,
+          image,
           hint,
           hints,
           allowSolutionReveal,
-          solutionLockoutMinutes
+          solutionLockoutMinutes,
+          isFinal
         })
       })
       .then(res => res.json())
       .then(data => {
         if (data.success) {
           const msg = card.querySelector('.save-msg');
-          msg.style.display = 'block';
-          setTimeout(() => msg.style.display = 'none', 3000);
+          if (msg) {
+            msg.style.display = 'block';
+            setTimeout(() => msg.style.display = 'none', 3000);
+          }
         } else {
           alert('שגיאה בשמירת התחנה: ' + (data.error || 'נא לבדוק קוד מנהל'));
         }
@@ -851,24 +1117,15 @@
     }
 
     function deleteSingleStation(stationId, stationName) {
-      if (!confirm(`האם את בטוחה שברצונך למחוק את תחנה ${stationId} ("${stationName}") מהמירוץ?`)) {
-        return;
-      }
+      if (!confirm(`האם את בטוחה שברצונך למחוק את תחנה ${stationId} ("${stationName}") מהמירוץ?`)) return;
       fetch('/api/admin/delete-station', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: currentAdminCode,
-          stationId
-        })
+        body: JSON.stringify({ code: currentAdminCode, stationId })
       })
       .then(res => res.json())
       .then(data => {
-        if (data.success) {
-          alert('התחנה נמחקה בהצלחה!');
-        } else {
-          alert('שגיאה במחיקת התחנה: ' + (data.error || ''));
-        }
+        if (!data.success) alert('שגיאה במחיקת התחנה: ' + (data.error || ''));
       })
       .catch(err => {
         console.error(err);
@@ -876,35 +1133,70 @@
       });
     }
 
-    // הוספת תחנה חדשה
+    document.getElementById('btnClearAllStations').addEventListener('click', () => {
+      if (!confirm('האם למחוק את כל התחנות הקיימות ולהתחיל לבנות משחק נקי מאפס?')) return;
+      fetch('/api/admin/clear-stations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: currentAdminCode })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) alert('כל התחנות נמחקו! כעת תוכלי להוסיף תחנות חדשות מאפס.');
+      });
+    });
+
+    // --- טופס הוספת תחנה חדשה ---
     const btnOpenAddStationPanel = document.getElementById('btnOpenAddStationPanel');
     const addStationPanel = document.getElementById('addStationPanel');
-    const btnCloseAddStationPanel = document.getElementById('btnCloseAddStationPanel');
-    const btnCancelAddStation = document.getElementById('btnCancelAddStation');
-    const btnConfirmAddStation = document.getElementById('btnConfirmAddStation');
-
     const newStationNumber = document.getElementById('newStationNumber');
     const newStationName = document.getElementById('newStationName');
     const newStationLocation = document.getElementById('newStationLocation');
     const newStationAnswer = document.getElementById('newStationAnswer');
     const newStationQuestion = document.getElementById('newStationQuestion');
+    const newStationImageFile = document.getElementById('newStationImageFile');
+    const newStationImagePreview = document.getElementById('newStationImagePreview');
+    const newStationImageUrl = document.getElementById('newStationImageUrl');
+    const newStationImageStatus = document.getElementById('newStationImageStatus');
+    const btnRemoveNewStationImage = document.getElementById('btnRemoveNewStationImage');
     const newStationHintsList = document.getElementById('newStationHintsList');
-    const btnAddNewStationHint = document.getElementById('btnAddNewStationHint');
+
+    newStationImageFile.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      newStationImageStatus.textContent = 'מעלה תמונה... ⏳';
+      try {
+        const url = await uploadImageFile(file, 'stations');
+        newStationImageUrl.value = url;
+        newStationImagePreview.src = url;
+        newStationImagePreview.style.display = 'block';
+        btnRemoveNewStationImage.style.display = 'inline-block';
+        newStationImageStatus.textContent = '✓ התמונה הועלתה בהצלחה!';
+      } catch (err) {
+        newStationImageStatus.textContent = '❌ שגיאה: ' + err.message;
+      }
+    });
+
+    btnRemoveNewStationImage.addEventListener('click', () => {
+      newStationImageUrl.value = '';
+      newStationImagePreview.src = '';
+      newStationImagePreview.style.display = 'none';
+      btnRemoveNewStationImage.style.display = 'none';
+      newStationImageFile.value = '';
+      newStationImageStatus.textContent = 'בחרי תמונה מהמחשב או מהטלפון (PNG/JPG/WEBP)';
+    });
 
     function renderNewStationHintRow(val = '') {
-      if (!newStationHintsList) return;
       const count = newStationHintsList.children.length + 1;
       const row = document.createElement('div');
-      row.className = 'new-hint-row';
       row.style.cssText = 'display: flex; gap: 8px; align-items: flex-start;';
       row.innerHTML = `
         <span style="background: #1e293b; color: #fbbf24; padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; white-space: nowrap;">רמז #${count}</span>
-        <textarea class="form-textarea new-st-hint-item" rows="2" placeholder="טקסט רמז #${count}...">${val}</textarea>
-        <button type="button" class="btn-remove-new-hint" style="background: #dc2626; color: white; border: none; border-radius: 6px; padding: 6px 10px; cursor: pointer;" title="מחק רמז זה">🗑️</button>
+        <textarea class="form-textarea new-st-hint-item" rows="2" placeholder="טקסט רמז #${count}..." style="margin-bottom: 0;">${escapeHtml(val)}</textarea>
+        <button type="button" class="btn-remove-new-hint" style="background: #dc2626; color: white; border: none; border-radius: 6px; padding: 6px 10px; cursor: pointer;">🗑️</button>
       `;
       row.querySelector('.btn-remove-new-hint').addEventListener('click', () => {
         row.remove();
-        // renumber
         Array.from(newStationHintsList.children).forEach((child, i) => {
           const span = child.querySelector('span');
           if (span) span.textContent = `רמז #${i + 1}`;
@@ -913,93 +1205,338 @@
       newStationHintsList.appendChild(row);
     }
 
-    if (btnAddNewStationHint) {
-      btnAddNewStationHint.addEventListener('click', () => {
-        renderNewStationHintRow('');
-      });
-    }
+    document.getElementById('btnAddNewStationHint').addEventListener('click', () => renderNewStationHintRow(''));
 
-    if (btnOpenAddStationPanel) {
-      btnOpenAddStationPanel.addEventListener('click', () => {
-        const normal = cachedStations.filter(s => s.type !== 'admin_custom_final');
-        newStationNumber.value = normal.length + 1;
-        newStationName.value = `תחנה ${normal.length + 1}`;
-        newStationLocation.value = '';
-        newStationAnswer.value = '';
-        newStationQuestion.value = '';
-        if (newStationHintsList) newStationHintsList.innerHTML = '';
-        addStationPanel.style.display = 'block';
-        addStationPanel.scrollIntoView({ behavior: 'smooth' });
-      });
-    }
+    btnOpenAddStationPanel.addEventListener('click', () => {
+      const normal = cachedStations.filter(s => !s.isFinal);
+      newStationNumber.value = normal.length + 1;
+      newStationName.value = `תחנה ${normal.length + 1}`;
+      newStationLocation.value = '';
+      newStationAnswer.value = '';
+      newStationQuestion.value = '';
+      newStationImageUrl.value = '';
+      newStationImagePreview.src = '';
+      newStationImagePreview.style.display = 'none';
+      btnRemoveNewStationImage.style.display = 'none';
+      newStationImageFile.value = '';
+      newStationImageStatus.textContent = 'בחרי תמונה מהמחשב או מהטלפון (PNG/JPG/WEBP)';
+      document.getElementById('newStationIsFinal').checked = false;
+      newStationHintsList.innerHTML = '';
+      addStationPanel.style.display = 'block';
+      addStationPanel.scrollIntoView({ behavior: 'smooth' });
+    });
 
     function closeAddStationPanel() {
-      if (addStationPanel) addStationPanel.style.display = 'none';
+      addStationPanel.style.display = 'none';
     }
+    document.getElementById('btnCloseAddStationPanel').addEventListener('click', closeAddStationPanel);
+    document.getElementById('btnCancelAddStation').addEventListener('click', closeAddStationPanel);
 
-    if (btnCloseAddStationPanel) btnCloseAddStationPanel.addEventListener('click', closeAddStationPanel);
-    if (btnCancelAddStation) btnCancelAddStation.addEventListener('click', closeAddStationPanel);
+    document.getElementById('btnConfirmAddStation').addEventListener('click', () => {
+      const id = newStationNumber.value.trim();
+      const name = newStationName.value.trim();
+      const location = newStationLocation.value.trim();
+      const answer = newStationAnswer.value.trim();
+      const question = newStationQuestion.value.trim();
+      const image = newStationImageUrl.value.trim();
+      const isFinal = document.getElementById('newStationIsFinal').checked;
+      const hintInputs = document.querySelectorAll('#newStationHintsList .new-st-hint-item');
+      const hints = Array.from(hintInputs).map(i => i.value.trim()).filter(h => h.length > 0);
+      const hint = hints[0] || '';
+      const allowSolutionReveal = document.getElementById('newStationAllowSolution').checked;
+      const solutionLockoutMinutes = parseInt(document.getElementById('newStationSolutionLockout').value) || 0;
 
-    if (btnConfirmAddStation) {
-      btnConfirmAddStation.addEventListener('click', () => {
-        const id = newStationNumber.value.trim();
-        const name = newStationName.value.trim();
-        const location = newStationLocation.value.trim();
-        const answer = newStationAnswer.value.trim();
-        const question = newStationQuestion.value.trim();
-        
-        const hintInputs = document.querySelectorAll('#newStationHintsList .new-st-hint-item');
-        const hints = Array.from(hintInputs).map(i => i.value.trim()).filter(h => h.length > 0);
-        const hint = hints[0] || '';
-        const allowSolutionReveal = document.getElementById('newStationAllowSolution') ? document.getElementById('newStationAllowSolution').checked : true;
-        const solutionLockoutInput = document.getElementById('newStationSolutionLockout');
-        const solutionLockoutMinutes = solutionLockoutInput ? (parseInt(solutionLockoutInput.value) || 0) : 10;
+      if (!name) {
+        alert('נא להזין שם לתחנה החדשה!');
+        return;
+      }
 
-        if (!name) {
-          alert('נא להזין שם לתחנה החדשה!');
-          return;
+      fetch('/api/admin/add-station', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: currentAdminCode,
+          id, name, location, question, answer, image, hint, hints,
+          allowSolutionReveal, solutionLockoutMinutes, isFinal
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          closeAddStationPanel();
+          alert(`תחנה חדשה ("${name}") נוספה בהצלחה למסלול!`);
+        } else {
+          alert('שגיאה בהוספת התחנה: ' + (data.error || ''));
         }
-
-        fetch('/api/admin/add-station', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            code: currentAdminCode,
-            id,
-            name,
-            location,
-            question,
-            answer,
-            hint,
-            hints,
-            allowSolutionReveal,
-            solutionLockoutMinutes
-          })
-        })
-        .then(res => res.json())
-        .then(data => {
-          if (data.success) {
-            closeAddStationPanel();
-            alert(`תחנה חדשה ("${name}") נוספה בהצלחה למסלול!`);
-          } else {
-            alert('שגיאה בהוספת התחנה: ' + (data.error || ''));
-          }
-        })
-        .catch(err => {
-          console.error(err);
-          alert('שגיאת תקשורת בהוספת תחנה');
-        });
+      })
+      .catch(err => {
+        console.error(err);
+        alert('שגיאת תקשורת בהוספת תחנה');
       });
-    }
+    });
 
     document.getElementById('btnSaveAllStations').addEventListener('click', () => {
-      cachedStations.forEach(st => {
-        saveSingleStation(st.id);
-      });
+      cachedStations.forEach(st => saveSingleStation(st.id));
       alert('כל התחנות נשמרו וסונכרנו!');
     });
 
-    // --- מאגר צפנים חי ועריכ (Cheat Sheet) ---
+    // --- טאב 3: ניהול מצרכים בין תחנות ---
+    const addIngredientPanel = document.getElementById('addIngredientPanel');
+    const newIngImageFile = document.getElementById('newIngImageFile');
+    const newIngImagePreview = document.getElementById('newIngImagePreview');
+    const newIngImageUrl = document.getElementById('newIngImageUrl');
+    const newIngImageStatus = document.getElementById('newIngImageStatus');
+    const btnRemoveNewIngImage = document.getElementById('btnRemoveNewIngImage');
+
+    newIngImageFile.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      newIngImageStatus.textContent = 'מעלה תמונה... ⏳';
+      try {
+        const url = await uploadImageFile(file, 'ingredients');
+        newIngImageUrl.value = url;
+        newIngImagePreview.src = url;
+        newIngImagePreview.style.display = 'block';
+        btnRemoveNewIngImage.style.display = 'inline-block';
+        newIngImageStatus.textContent = '✓ התמונה הועלתה!';
+      } catch (err) {
+        newIngImageStatus.textContent = '❌ שגיאה: ' + err.message;
+      }
+    });
+
+    btnRemoveNewIngImage.addEventListener('click', () => {
+      newIngImageUrl.value = '';
+      newIngImagePreview.src = '';
+      newIngImagePreview.style.display = 'none';
+      btnRemoveNewIngImage.style.display = 'none';
+      newIngImageFile.value = '';
+      newIngImageStatus.textContent = 'בחרי תמונה למצרך (אופציונלי)';
+    });
+
+    document.getElementById('btnOpenAddIngredientPanel').addEventListener('click', () => {
+      document.getElementById('newIngName').value = '';
+      document.getElementById('newIngUnlockAfter').value = Math.min(Math.max(1, cachedIngredients.length + 1), Math.max(1, cachedStations.length));
+      document.getElementById('newIngIcon').value = '🎁';
+      document.getElementById('newIngDesc').value = '';
+      btnRemoveNewIngImage.click();
+      addIngredientPanel.style.display = 'block';
+      addIngredientPanel.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    function closeAddIngredientPanel() {
+      addIngredientPanel.style.display = 'none';
+    }
+    document.getElementById('btnCloseAddIngredientPanel').addEventListener('click', closeAddIngredientPanel);
+    document.getElementById('btnCancelAddIngredient').addEventListener('click', closeAddIngredientPanel);
+
+    document.getElementById('btnConfirmAddIngredient').addEventListener('click', () => {
+      const name = document.getElementById('newIngName').value.trim();
+      const unlockAfterStations = parseInt(document.getElementById('newIngUnlockAfter').value) || 1;
+      const icon = document.getElementById('newIngIcon').value.trim() || '🎁';
+      const desc = document.getElementById('newIngDesc').value.trim();
+      const image = newIngImageUrl.value.trim();
+
+      if (!name) {
+        alert('נא להזין שם למצרך!');
+        return;
+      }
+
+      fetch('/api/admin/add-ingredient', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: currentAdminCode, name, unlockAfterStations, icon, desc, image })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          closeAddIngredientPanel();
+        } else {
+          alert('שגיאה בהוספת מצרך: ' + (data.error || ''));
+        }
+      });
+    });
+
+    function renderIngredientEditors(ingredients) {
+      ingredientsEditorsContainer.innerHTML = '';
+      if (!ingredients || ingredients.length === 0) {
+        ingredientsEditorsContainer.innerHTML = `
+          <div style="text-align: center; padding: 30px 16px; background: #0f172a; border: 2px dashed #334155; border-radius: 12px; color: #94a3b8;">
+            אין מצרכים מוגדרים כרגע. אם תוסיפי מצרכים כאן, הם יופיעו בסרגל העליון של השחקנים וייפתחו בין התחנות לפי הבחירה שלך!
+          </div>
+        `;
+        return;
+      }
+
+      ingredients.forEach(ing => {
+        const card = document.createElement('div');
+        card.className = 'ingredient-editor-card';
+        card.id = `ingCard_${ing.id}`;
+        const hasImg = !!(ing.image && ing.image.trim() !== '');
+
+        card.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #1e293b; padding-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              ${hasImg
+                ? `<img src="${escapeAttr(ing.image)}" style="width: 36px; height: 36px; border-radius: 8px; object-fit: cover; border: 1px solid #fbbf24;">`
+                : `<span style="font-size: 1.5rem;">${escapeHtml(ing.icon || '🎁')}</span>`}
+              <strong style="color: #fbbf24; font-size: 1.05rem;">${escapeHtml(ing.name)}</strong>
+              <span style="background: rgba(56,189,248,0.18); color: #38bdf8; border: 1px solid rgba(56,189,248,0.4); border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 800;">
+                נפתח אחרי ${ing.unlockAfterStations} תחנות
+              </span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn-small btn-save-ing" style="background: #10b981;">שמור 💾</button>
+              <button class="btn-small btn-delete-ing" style="background: #dc2626;">מחק 🗑️</button>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+            <div>
+              <label class="form-label">🏷️ שם המצרך:</label>
+              <input type="text" class="form-input ing-name" value="${escapeAttr(ing.name)}">
+            </div>
+            <div>
+              <label class="form-label">🎯 מתקבל לאחר השלמת ___ תחנות:</label>
+              <input type="number" class="form-input ing-unlock-after" min="1" max="99" value="${ing.unlockAfterStations}" style="text-align: center; font-weight: 900; color: #fbbf24;">
+            </div>
+            <div>
+              <label class="form-label">✨ אימוג'י (גיבוי ללא תמונה):</label>
+              <input type="text" class="form-input ing-icon" value="${escapeAttr(ing.icon || '🎁')}" style="text-align: center; font-size: 1.2rem;">
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label class="form-label">📝 תיאור קצר:</label>
+              <input type="text" class="form-input ing-desc" value="${escapeAttr(ing.desc)}">
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label class="form-label" style="color: #38bdf8;">🖼️ תמונה למצרך (אופציונלי):</label>
+              <div class="img-upload-box">
+                <img class="img-thumb-preview ing-image-preview" src="${escapeAttr(ing.image)}" style="${hasImg ? '' : 'display: none;'}" alt="תמונת מצרך">
+                <input type="hidden" class="ing-image-url" value="${escapeAttr(ing.image)}">
+                <div style="flex: 1; min-width: 200px;">
+                  <input type="file" class="ing-image-file" accept="image/*" style="color: #cbd5e1; font-size: 0.85rem;">
+                  <div class="ing-image-status" style="font-size: 0.78rem; color: #94a3b8; margin-top: 4px;">
+                    ${hasImg ? 'תמונה קיימת. ניתן להחליף או להסיר.' : 'אין תמונה – יוצג האימוג\'י.'}
+                  </div>
+                </div>
+                <button type="button" class="btn-small btn-remove-ing-image" style="background: #dc2626; ${hasImg ? '' : 'display: none;'}">🗑️ הסר תמונה</button>
+              </div>
+            </div>
+          </div>
+          <div class="ing-save-msg" style="color: #34d399; font-size: 0.82rem; font-weight: bold; margin-top: 6px; display: none;">✓ המצרך נשמר וסונכרן!</div>
+        `;
+
+        const fileInput = card.querySelector('.ing-image-file');
+        const preview = card.querySelector('.ing-image-preview');
+        const urlInput = card.querySelector('.ing-image-url');
+        const statusEl = card.querySelector('.ing-image-status');
+        const btnRem = card.querySelector('.btn-remove-ing-image');
+
+        fileInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          statusEl.textContent = 'מעלה תמונה... ⏳';
+          try {
+            const url = await uploadImageFile(file, 'ingredients');
+            urlInput.value = url;
+            preview.src = url;
+            preview.style.display = 'block';
+            btnRem.style.display = 'inline-block';
+            statusEl.textContent = '✓ התמונה הועלתה! לחצי על "שמור 💾"';
+          } catch (err) {
+            statusEl.textContent = '❌ שגיאה: ' + err.message;
+          }
+        });
+
+        btnRem.addEventListener('click', () => {
+          urlInput.value = '';
+          preview.src = '';
+          preview.style.display = 'none';
+          btnRem.style.display = 'none';
+          fileInput.value = '';
+          statusEl.textContent = 'התמונה הוסרה. לחצי על "שמור 💾"';
+        });
+
+        card.querySelector('.btn-save-ing').addEventListener('click', () => {
+          fetch('/api/admin/update-ingredient', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              code: currentAdminCode,
+              ingredientId: ing.id,
+              name: card.querySelector('.ing-name').value.trim(),
+              unlockAfterStations: parseInt(card.querySelector('.ing-unlock-after').value) || 1,
+              icon: card.querySelector('.ing-icon').value.trim() || '🎁',
+              desc: card.querySelector('.ing-desc').value.trim(),
+              image: urlInput.value.trim()
+            })
+          })
+          .then(res => res.json())
+          .then(data => {
+            if (data.success) {
+              const msg = card.querySelector('.ing-save-msg');
+              msg.style.display = 'block';
+              setTimeout(() => msg.style.display = 'none', 2500);
+            } else {
+              alert('שגיאה בשמירת המצרך: ' + (data.error || ''));
+            }
+          });
+        });
+
+        card.querySelector('.btn-delete-ing').addEventListener('click', () => {
+          if (!confirm(`למחוק את המצרך "${ing.name}"?`)) return;
+          fetch('/api/admin/delete-ingredient', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: currentAdminCode, ingredientId: ing.id })
+          });
+        });
+
+        ingredientsEditorsContainer.appendChild(card);
+      });
+    }
+
+    document.getElementById('btnSaveGameSettings').addEventListener('click', () => {
+      fetch('/api/admin/update-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: currentAdminCode,
+          gameTitle: document.getElementById('settingGameTitle').value.trim(),
+          ingredientsBarTitle: document.getElementById('settingIngredientsBarTitle').value.trim(),
+          victoryTitle: document.getElementById('settingVictoryTitle').value.trim(),
+          victorySubtitle: document.getElementById('settingVictorySubtitle').value.trim(),
+          victoryTaskTitle: document.getElementById('settingVictoryTaskTitle').value.trim(),
+          victoryTaskText: document.getElementById('settingVictoryTaskText').value.trim()
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          const msg = document.getElementById('settingsSavedMsg');
+          msg.style.display = 'inline';
+          setTimeout(() => msg.style.display = 'none', 3000);
+        }
+      });
+    });
+
+    // --- טאב 4: מאגר תשובות (Cheat Sheet) ---
+    function renderCheatIngredients() {
+      const box = document.getElementById('cheatIngredientsList');
+      if (!box) return;
+      if (!cachedIngredients || cachedIngredients.length === 0) {
+        box.innerHTML = '<span style="color: #94a3b8;">לא הוגדרו מצרכים למשחק זה.</span>';
+        return;
+      }
+      box.innerHTML = cachedIngredients.map((ing, idx) => `
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+          <span>${idx + 1}.</span>
+          ${ing.image ? `<img src="${escapeAttr(ing.image)}" style="width: 24px; height: 24px; border-radius: 5px; object-fit: cover;">` : `<span>${escapeHtml(ing.icon || '🎁')}</span>`}
+          <strong>${escapeHtml(ing.name)}</strong>
+          <span style="color: #94a3b8;">(נפתח לאחר השלמת ${ing.unlockAfterStations} תחנות)</span>
+        </div>
+      `).join('');
+    }
+
     function renderCheatSheet(stations) {
       const tbody = document.getElementById('cheatSheetTableBody');
       if (!tbody) return;
@@ -1019,19 +1556,19 @@
         tr.style.borderBottom = '1px solid #1f2937';
         tr.innerHTML = `
           <td style="text-align: center; vertical-align: middle;">
-            <span class="cheat-code-badge" style="background: #2563eb; color: white; font-weight: 900; font-size: 0.95rem; padding: 3px 8px; border-radius: 6px;">${st.id}</span>
+            <span class="cheat-code-badge" style="background: ${st.isFinal ? '#ca8a04' : '#2563eb'}; color: white; font-weight: 900; font-size: 0.95rem; padding: 3px 8px; border-radius: 6px;">${st.isFinal ? '🏆 ' + st.id : st.id}</span>
           </td>
           <td style="vertical-align: middle;">
-            <input type="text" class="form-input cheat-st-name" value="${st.name || ''}" style="font-weight: bold; width: 100%; font-size: 0.9rem;">
+            <input type="text" class="form-input cheat-st-name" value="${escapeAttr(st.name)}" style="font-weight: bold; width: 100%; font-size: 0.9rem; margin-bottom: 0;">
           </td>
           <td style="vertical-align: middle;">
-            <input type="text" class="form-input cheat-st-loc" value="${st.location || ''}" placeholder="מיקום בשטח..." style="width: 100%; font-size: 0.85rem;">
+            <input type="text" class="form-input cheat-st-loc" value="${escapeAttr(st.location)}" placeholder="מיקום בשטח..." style="width: 100%; font-size: 0.85rem; margin-bottom: 0;">
           </td>
           <td style="vertical-align: middle;">
-            <input type="text" class="form-input cheat-st-ans" value="${st.answer || ''}" placeholder="קוד סודי..." style="color: #4ade80; font-family: monospace; font-weight: 900; font-size: 1.05rem; width: 100%; background: #0f172a; border-color: #059669;">
+            <input type="text" class="form-input cheat-st-ans" value="${escapeAttr(st.answer)}" placeholder="תשובה מדויקת..." style="color: #4ade80; font-family: monospace; font-weight: 900; font-size: 1.05rem; width: 100%; background: #0f172a; border-color: #059669; margin-bottom: 0;">
           </td>
           <td style="vertical-align: middle;">
-            <input type="text" class="form-input cheat-st-hint" value="${hintsString || st.hint || ''}" placeholder="רמזים (מופרדים ב-|) / הערות למנחה..." style="width: 100%; font-size: 0.85rem;">
+            <input type="text" class="form-input cheat-st-hint" value="${escapeAttr(hintsString)}" placeholder="רמזים (מופרדים ב-|)..." style="width: 100%; font-size: 0.85rem; margin-bottom: 0;">
           </td>
           <td style="text-align: center; vertical-align: middle;">
             <button class="btn-small btn-save-cheat-row" data-id="${st.id}" style="background: #10b981; font-weight: bold; padding: 7px 12px; width: 100%; font-size: 0.85rem;">
@@ -1040,12 +1577,11 @@
           </td>
         `;
 
-        tr.querySelector('.btn-save-cheat-row').addEventListener('click', () => {
-          saveCheatRow(st.id);
-        });
-
+        tr.querySelector('.btn-save-cheat-row').addEventListener('click', () => saveCheatRow(st.id));
         tbody.appendChild(tr);
       });
+
+      renderCheatIngredients();
     }
 
     function saveCheatRow(stationId) {
@@ -1059,9 +1595,6 @@
       const hints = hintsRaw ? hintsRaw.split('|').map(h => h.trim()).filter(h => h.length > 0) : [];
       const hint = hints[0] || '';
 
-      const original = cachedStations.find(s => s.id === stationId);
-      const question = original ? original.question : '';
-
       fetch('/api/admin/update-station', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1072,8 +1605,7 @@
           location,
           answer,
           hint,
-          hints,
-          question
+          hints
         })
       })
       .then(res => res.json())
@@ -1090,29 +1622,15 @@
         } else {
           alert('שגיאה בשמירת התחנה במאגר: ' + (data.error || ''));
         }
-      })
-      .catch(err => {
-        console.error(err);
-        alert('שגיאת תקשורת בשמירת מאגר הצפנים');
       });
     }
 
-    const btnSaveAllCheatRows = document.getElementById('btnSaveAllCheatRows');
-    if (btnSaveAllCheatRows) {
-      btnSaveAllCheatRows.addEventListener('click', () => {
-        cachedStations.forEach(st => {
-          saveCheatRow(st.id);
-        });
-        alert('כל השינויים במאגר הצפנים נשמרו בהצלחה וסונכרנו לכל השחקנים!');
-      });
-    }
+    document.getElementById('btnSaveAllCheatRows').addEventListener('click', () => {
+      cachedStations.forEach(st => saveCheatRow(st.id));
+      alert('כל השינויים במאגר הצפנים נשמרו בהצלחה וסונכרנו לכל השחקנים!');
+    });
 
-    const cheatSearchInput = document.getElementById('cheatSearchInput');
-    if (cheatSearchInput) {
-      cheatSearchInput.addEventListener('input', () => {
-        renderCheatSheet(cachedStations);
-      });
-    }
+    document.getElementById('cheatSearchInput').addEventListener('input', () => renderCheatSheet(cachedStations));
 
     document.getElementById('btnRefresh').addEventListener('click', () => {
       if (currentAdminCode) socket.emit('admin_login', { code: currentAdminCode });

@@ -872,4 +872,41 @@ body {
   }
 }
 
+/* קרדיט קבוע בצד המסך - מאיה נחום יחידת מא"ב */
+.credit-side-badge {
+  position: fixed;
+  bottom: 12px;
+  left: 12px;
+  z-index: 40;
+  pointer-events: none;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.01em;
+}
+
+.credit-side-badge .credit-dot {
+  font-size: 0.82rem;
+}
+
+@media (max-width: 640px) {
+  .credit-side-badge {
+    bottom: 8px;
+    left: 8px;
+    font-size: 0.7rem;
+    padding: 4px 10px;
+  }
+}
+
 
