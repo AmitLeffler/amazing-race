@@ -3,6 +3,7 @@
 // בלי DATABASE_URL (למשל בהרצה מקומית) הכל נשמר בקבצים בלבד, כרגיל.
 const fs = require('fs');
 const path = require('path');
+const { createHash } = require('crypto');
 
 const ROOT = __dirname;
 let db = null;
@@ -24,7 +25,8 @@ function upsert(key, content) {
   );
 }
 
-// משחזר את הקבצים השמורים לדיסק. קובץ הגדרות שעדיין לא במסד נשמר בו מהעותק שבקוד.
+// משחזר את הקבצים השמורים לדיסק. השינוי האחרון קובע: קובץ הגדרות שעודכן בקוד מאז הפריסה
+// הקודמת נשמר במסד, ואחרת נשארים השינויים שנעשו באתר.
 async function init(configFiles, pool) {
   if (!pool && !process.env.DATABASE_URL) {
     console.log('DATABASE_URL not set: data is saved to local files only');
@@ -33,20 +35,36 @@ async function init(configFiles, pool) {
   db = pool || createPool();
   await db.query('CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, content TEXT NOT NULL)');
   const { rows } = await db.query('SELECT path, content FROM files');
+  const stored = new Map(rows.map((r) => [r.path, r.content]));
 
-  for (const row of rows) {
-    const target = path.join(ROOT, row.path);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, Buffer.from(row.content, 'base64'));
-  }
-
-  const stored = new Set(rows.map((r) => r.path));
-  for (const file of configFiles) {
-    if (!stored.has(keyOf(file)) && fs.existsSync(file)) {
-      await upsert(keyOf(file), fs.readFileSync(file).toString('base64'));
+  // הסימון קיים רק אם הדיסק כבר שוחזר, ואז הקבצים בו אינם העותק מהקוד
+  const marker = path.join(ROOT, '.restored');
+  if (!fs.existsSync(marker)) {
+    for (const file of configFiles) {
+      if (!fs.existsSync(file)) continue;
+      const key = keyOf(file);
+      const content = fs.readFileSync(file).toString('base64');
+      // ירידות שורה שונות בין Windows לשרת לא נחשבות שינוי
+      const version = createHash('sha256').update(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).digest('hex');
+      if (stored.get('code:' + key) !== version) {
+        // קודם הקובץ ואז הגרסה, כדי שכישלון באמצע ינוסה שוב בעלייה הבאה
+        await upsert(key, content);
+        await upsert('code:' + key, version);
+        stored.set(key, content);
+      }
     }
   }
-  console.log(`Database ready: restored ${rows.length} files`);
+
+  let restored = 0;
+  for (const [key, content] of stored) {
+    if (key.startsWith('code:')) continue;
+    const target = path.join(ROOT, key);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, Buffer.from(content, 'base64'));
+    restored++;
+  }
+  fs.writeFileSync(marker, '');
+  console.log(`Database ready: restored ${restored} files`);
 }
 
 // שומר במסד קובץ שכבר נכתב לדיסק
