@@ -4,6 +4,7 @@ const os = require('os');
 const { Server } = require('socket.io');
 const path = require('path');
 const fs = require('fs');
+const storage = require('./storage');
 
 const app = express();
 const server = http.createServer(app);
@@ -140,6 +141,7 @@ function saveStationConfigs() {
   try {
     normalizeStationsOrder();
     fs.writeFileSync(STATIONS_FILE, JSON.stringify(STATIONS, null, 2), 'utf8');
+    storage.persistLater(STATIONS_FILE);
   } catch (err) {
     console.error('Error saving stations config:', err);
   }
@@ -180,6 +182,7 @@ function saveIngredientConfigs() {
   try {
     INGREDIENTS.sort((a, b) => a.unlockAfterStations - b.unlockAfterStations || a.id - b.id);
     fs.writeFileSync(INGREDIENTS_FILE, JSON.stringify(INGREDIENTS, null, 2), 'utf8');
+    storage.persistLater(INGREDIENTS_FILE);
   } catch (err) {
     console.error('Error saving ingredients config:', err);
   }
@@ -203,14 +206,11 @@ function loadGameSettings() {
 function saveGameSettings() {
   try {
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(gameSettings, null, 2), 'utf8');
+    storage.persistLater(SETTINGS_FILE);
   } catch (err) {
     console.error('Error saving game settings:', err);
   }
 }
-
-loadStationConfigs();
-loadIngredientConfigs();
-loadGameSettings();
 
 // --- אימות תשובה מחמיר: מתקבלת אך ורק התשובה שהוגדרה בפאנל המנהלים! ---
 function normalizeAnswerText(val) {
@@ -618,7 +618,6 @@ function ensureTeams(count = 10) {
   }
 }
 
-ensureTeams(systemConfig.numTeams);
 
 function getRequiredAnswersCount(team) {
   const totalMembers = team.members ? team.members.length : 0;
@@ -1278,7 +1277,7 @@ app.get('/api/public/bootstrap', (req, res) => {
 });
 
 // העלאת תמונות (לתחנות ולמצרכים)
-app.post('/api/admin/upload-image', (req, res) => {
+app.post('/api/admin/upload-image', async (req, res) => {
   const { code, dataUrl, category } = req.body || {};
   if (code !== ADMIN_CODE) {
     return res.status(403).json({ error: 'Unauthorized' });
@@ -1303,6 +1302,7 @@ app.post('/api/admin/upload-image', (req, res) => {
   try {
     const buffer = Buffer.from(match[2], 'base64');
     fs.writeFileSync(fullPath, buffer);
+    await storage.persist(fullPath);
     return res.json({ success: true, imageUrl: `/uploads/${safeCategory}/${fileName}` });
   } catch (err) {
     console.error('Image upload error:', err);
@@ -1434,6 +1434,19 @@ app.post('/api/admin/scatter-start-stations', (req, res) => {
   res.json({ success: true, teams });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Amazing Race server running on http://localhost:${PORT} (LAN: http://${getLocalLanIp()}:${PORT})`);
+async function start() {
+  // קודם משחזרים נתונים שמורים, ורק אז טוענים אותם ומתחילים להאזין
+  await storage.init([STATIONS_FILE, INGREDIENTS_FILE, SETTINGS_FILE]);
+  loadStationConfigs();
+  loadIngredientConfigs();
+  loadGameSettings();
+  ensureTeams(systemConfig.numTeams);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Amazing Race server running on http://localhost:${PORT} (LAN: http://${getLocalLanIp()}:${PORT})`);
+  });
+}
+
+start().catch((err) => {
+  console.error('Startup failed:', err);
+  process.exit(1);
 });
